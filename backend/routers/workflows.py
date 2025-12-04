@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, requests
 from sqlalchemy.orm import Session
 from backend.database import SessionLocal
 from backend.models import Workflow, Project
@@ -45,6 +45,62 @@ def list_workflows(project_id: int, db: Session = Depends(get_db)):
             "mappings": json.loads(wf.mappings or "{}")
         })
     return out
+
+
+@router.post("/run/{workflow_id}")
+def run_workflow(workflow_id: int, db: Session = Depends(get_db)):
+    wf = db.query(Workflow).filter(Workflow.id == workflow_id).first()
+    if not wf:
+        return {"error": "Workflow not found"}
+
+    nodes = json.loads(wf.nodes)
+    edges = json.loads(wf.edges)
+    mappings = json.loads(wf.mappings or "{}")
+
+    results = {}
+    context = {}
+
+    # Execute nodes in order
+    for node in nodes:
+        label = node["data"]["label"]
+        url = label.split(" (")[0].strip()
+        methods = label.split(" (")[1].replace(")", "").split(", ") if " (" in label else ["GET"]
+
+        # Prepare request
+        headers = {}
+        params = {}
+        body = {}
+
+        # Apply mappings from previous nodes
+        for edge_key, maps in mappings.items():
+            src, tgt = edge_key.split("->")
+            if tgt == node["id"]:
+                for m in maps:
+                    value = context.get(src, {}).get(m["from"])
+                    if value:
+                        # Security injection
+                        if m["to"] == "BearerAuth":
+                            headers["Authorization"] = f"Bearer {value}"
+                        elif m["to"] in headers:
+                            headers[m["to"]] = value
+                        elif m["to"] in params:
+                            params[m["to"]] = value
+                        else:
+                            body[m["to"]] = value
+
+        # Execute request
+        method = methods[0].lower()
+        resp = requests.request(method, f"http://localhost:8000{url}", headers=headers, params=params, json=body)
+        try:
+            data = resp.json()
+        except Exception:
+            data = {"raw": resp.text}
+
+        results[node["id"]] = data
+        context[node["id"]] = data
+
+    return {"workflow_id": workflow_id, "results": results}
+
 
 
 @router.get("/report/{workflow_id}")

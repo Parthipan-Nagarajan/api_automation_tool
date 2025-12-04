@@ -2,6 +2,7 @@ from fastapi import APIRouter, UploadFile, HTTPException, Depends
 from sqlalchemy.orm import Session
 from backend.database import SessionLocal
 from backend.models import Endpoint, Project
+from backend.endpoint import extract_fields_from_schema
 import json
 
 router = APIRouter()
@@ -30,18 +31,78 @@ async def upload_swagger(file: UploadFile, project_id: int, db: Session = Depend
     
     db.query(Endpoint).filter(Endpoint.project_id == project_id).delete()
 
-    # Save new endpoints
-    for ep in endpoints:
-        db.add(Endpoint(
+    for path, methods in swagger_json.get("paths", {}).items():
+        for method, schema in methods.items():            
+            request_fields, response_fields = extract_fields_from_schema(schema)
+
+        ep = Endpoint(
             project_id=project_id,
-            url=ep["url"],
-            methods=",".join(ep["methods"])
-        ))
+            url=path,
+            methods=json.dumps([method.upper()]),
+            swagger_schema=json.dumps(schema),
+            request_fields=json.dumps(request_fields),
+            response_fields=json.dumps(response_fields)
+        )
+        db.add(ep)
+
     db.commit()
    
     return {"project_id": project_id, "endpoints": endpoints}
 
 @router.get("/endpoints/{project_id}")
-def list_endpoints(project_id: int, db: Session = Depends(get_db)):
-    eps = db.query(Endpoint).filter(Endpoint.project_id == project_id).all()
-    return [{"url": e.url, "methods": e.methods.split(",")} for e in eps]
+def get_endpoints(project_id: int, db: Session = Depends(get_db)):
+    endpoints = db.query(Endpoint).filter(Endpoint.project_id == project_id).all()
+    out = []
+    for ep in endpoints:
+        out.append({
+            "id": ep.id,
+            "url": ep.url,
+            "methods": json.loads(ep.methods),
+            "request_fields": json.loads(ep.request_fields or "{}"),
+            "response_fields": json.loads(ep.response_fields or "[]"),
+        })
+    return out
+
+
+@router.get("/fields/{endpoint_id}")
+def get_endpoint_fields(endpoint_id: int, db: Session = Depends(get_db)):
+    """
+    Return available fields for a given endpoint:
+    - Response fields (from Swagger schema or sample response)
+    - Request fields (headers, query params, body schema)
+    """
+    ep = db.query(Endpoint).filter(Endpoint.id == endpoint_id).first()
+    if not ep:
+        return {"error": "Endpoint not found"}
+
+    # Assume Endpoint model stores swagger_schema JSON
+    schema = json.loads(ep.swagger_schema or "{}")
+
+    response_fields = []
+    request_fields = {"headers": [], "query": [], "body": []}
+
+    # Extract response fields
+    if "responses" in schema:
+        for code, resp in schema["responses"].items():
+            if "content" in resp:
+                for _, content in resp["content"].items():
+                    props = content.get("schema", {}).get("properties", {})
+                    response_fields.extend(list(props.keys()))
+
+    # Extract request fields
+    if "parameters" in schema:
+        for param in schema["parameters"]:
+            if param.get("in") == "header":
+                request_fields["headers"].append(param["name"])
+            elif param.get("in") == "query":
+                request_fields["query"].append(param["name"])
+
+    if "requestBody" in schema:
+        for _, content in schema["requestBody"].get("content", {}).items():
+            props = content.get("schema", {}).get("properties", {})
+            request_fields["body"].extend(list(props.keys()))
+
+    return {
+        "response_fields": response_fields,
+        "request_fields": request_fields
+    }

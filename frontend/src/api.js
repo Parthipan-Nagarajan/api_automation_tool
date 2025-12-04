@@ -50,5 +50,7 @@ export const exportWorkflowReport = (workflowId, format = "markdown") =>
 export const getEndpoints = (projectId) =>
   API.get(`/swagger/endpoints/${projectId}`);
 
+export const getEndpointFields = (endpointId) =>
+  API.get(`/swagger/fields/${endpointId}`);
 
 export default API;

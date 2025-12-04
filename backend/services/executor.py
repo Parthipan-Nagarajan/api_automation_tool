@@ -75,11 +75,14 @@ def execute_chained_workflow(nodes, edges, mappings, base_url):
         # Apply mappings from edges
         for edge in edges:
             if edge["target"] == node["id"]:
-                mapping = mappings.get(f"{edge['source']}->{edge['target']}", {})
+                mapping_list = mappings.get(f"{edge['source']}->{edge['target']}", [])
                 source_result = next((r for r in results if r["node_id"] == edge["source"]), None)
                 if source_result:
-                    for out_key, in_key in mapping.items():
-                        context[in_key] = source_result["response"].get(out_key)
+                    for mapping in mapping_list:
+                        out_key = mapping["from"]
+                        in_key = mapping["to"]
+                        if out_key in source_result["response"]:
+                            context[in_key] = source_result["response"][out_key]
 
         # Inject context values
         for k, v in context.items():
@@ -92,3 +95,4 @@ def execute_chained_workflow(nodes, edges, mappings, base_url):
         results.append({"node_id": node["id"], "endpoint": url, "response": response})
 
     return results
+

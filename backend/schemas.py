@@ -15,4 +15,4 @@ class WorkflowSaveRequest(BaseModel):
     name: str
     nodes: List[Dict[str, Any]]
     edges: List[Dict[str, Any]]
-    mappings: Optional[Dict[str, Dict[str, str]]] = None
+    mappings: Optional[Dict[str, List[Dict[str, str]]]] = None

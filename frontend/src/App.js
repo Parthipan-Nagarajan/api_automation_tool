@@ -19,10 +19,10 @@ function App() {
         </div>
         <div>
           <SwaggerUpload />
-          <ExecutionConsole />
-          <WorkflowEditor />
+          <ExecutionConsole />         
         </div>
       </div>
+       <WorkflowEditor />
     </div>
   );
 }
