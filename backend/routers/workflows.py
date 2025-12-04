@@ -1,0 +1,125 @@
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy.orm import Session
+from backend.database import SessionLocal
+from backend.models import Workflow, Project
+from backend.schemas import WorkflowSaveRequest
+from backend.services.executor import execute_workflow
+from backend.services.ai_agent import summarize_workflow, summarize_results
+from fastapi.responses import PlainTextResponse
+import json
+import random
+
+router = APIRouter()
+
+def get_db():
+    db = SessionLocal()
+    try:
+        yield db
+    finally:
+        db.close()
+
+@router.post("/")
+def save_workflow(payload: WorkflowSaveRequest, db: Session = Depends(get_db)):
+    wf = Workflow(
+        project_id=payload.project_id,
+        name=payload.name,
+        nodes=json.dumps(payload.nodes),
+        edges=json.dumps(payload.edges),
+        mappings=json.dumps(payload.mappings or {})
+    )
+    db.add(wf)
+    db.commit()
+    db.refresh(wf)
+    return {"id": wf.id, "name": wf.name, "project_id": wf.project_id}
+
+@router.get("/{project_id}")
+def list_workflows(project_id: int, db: Session = Depends(get_db)):
+    workflows = db.query(Workflow).filter(Workflow.project_id == project_id).all()
+    out = []
+    for wf in workflows:
+        out.append({
+            "id": wf.id,
+            "name": wf.name,
+            "nodes": json.loads(wf.nodes),
+            "edges": json.loads(wf.edges),
+            "mappings": json.loads(wf.mappings or "{}")
+        })
+    return out
+
+
+@router.get("/report/{workflow_id}")
+def generate_report(workflow_id: int, db: Session = Depends(get_db)):
+    wf = db.query(Workflow).filter(Workflow.id == workflow_id).first()
+    if not wf:
+        raise HTTPException(status_code=404, detail="Workflow not found")
+
+    nodes = json.loads(wf.nodes)
+    edges = json.loads(wf.edges)
+
+    # Convert nodes into endpoints for execution
+    endpoints = []
+    for n in nodes:
+        label = n.get("data", {}).get("label", "")
+        if "(" in label:
+            url, methods = label.split(" (")
+            endpoints.append({"url": url.strip(), "methods": methods.replace(")", "").split(", ")})
+        else:
+            endpoints.append({"url": label.strip(), "methods": ["get"]})
+
+    token = f"token_{random.randint(1000,9999)}"
+    results = execute_workflow(endpoints, token=token)
+
+    workflow_summary = summarize_workflow({"nodes": nodes, "edges": edges})
+    execution_summary = summarize_results({"workflow_results": results})
+
+    return {
+        "workflow_id": wf.id,
+        "name": wf.name,
+        "workflow_summary": workflow_summary,
+        "execution_results": results,
+        "execution_summary": execution_summary
+    }
+
+@router.get("/report/{workflow_id}/export", response_class=PlainTextResponse)
+def export_report(workflow_id: int, format: str = "markdown", db: Session = Depends(get_db)):
+    wf = db.query(Workflow).filter(Workflow.id == workflow_id).first()
+    if not wf:
+        raise HTTPException(status_code=404, detail="Workflow not found")
+
+    nodes = json.loads(wf.nodes)
+    edges = json.loads(wf.edges)
+
+    # Convert nodes into endpoints for execution
+    endpoints = []
+    for n in nodes:
+        label = n.get("data", {}).get("label", "")
+        if "(" in label:
+            url, methods = label.split(" (")
+            endpoints.append({"url": url.strip(), "methods": methods.replace(")", "").split(", ")})
+        else:
+            endpoints.append({"url": label.strip(), "methods": ["get"]})
+
+    token = f"token_{random.randint(1000,9999)}"
+    results = execute_workflow(endpoints, token=token)
+
+    workflow_summary = summarize_workflow({"nodes": nodes, "edges": edges})
+    execution_summary = summarize_results({"workflow_results": results})
+
+    if format == "markdown":
+        md = f"""# QA Report: {wf.name}
+
+**Workflow ID:** {wf.id}  
+**Project ID:** {wf.project_id}  
+
+## Workflow Summary
+{workflow_summary}
+
+## Execution Summary
+{execution_summary}
+
+## Execution Results
+
+{json.dumps(results, indent=2)}
+
+# Simple text fallback
+return f"Workflow {wf.name} report\nSummary: {workflow_summary}\nExecution: {execution_summary}\nResults:\n{json.dumps(results, indent=2)}"""
