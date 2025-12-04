@@ -6,10 +6,9 @@ class Endpoint(BaseModel):
     methods: List[str]
 
 class RunWorkflowRequest(BaseModel):
-    project_id: int
+    workflow_id: int
     environment: str
-    endpoints: List[Endpoint]
-
+    
 class WorkflowSaveRequest(BaseModel):
     project_id: int
     name: str

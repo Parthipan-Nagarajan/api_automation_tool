@@ -29,11 +29,8 @@ export const uploadSwagger = (file,projectId) => {
   }
 };
 
-export const runExecution = (projectId, environment) =>
-  API.post("/execution/run", null, { params: { project_id: projectId, environment } });
-
-export const runWorkflow = (projectId, environment, endpoints) =>
-  API.post("/execution/run_workflow", { project_id: projectId, environment, endpoints });
+export const runWorkflow = (workflowId, environment) =>
+  API.post("/workflows/run_workflow", { workflow_id: workflowId, environment });
 
 export const saveWorkflow = (projectId, name, nodes, edges, mappings) =>
   API.post("/workflows/", { project_id: projectId, name, nodes, edges, mappings });

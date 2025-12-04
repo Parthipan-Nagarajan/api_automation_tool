@@ -23,19 +23,8 @@ export default function ExecutionConsole() {
   const run = async () => {
     if (!projectId || !workflowId) return;
     const wf = workflows.find(w => w.id === Number(workflowId));
-    if (!wf) return;
-
-    // Convert nodes into endpoints for backend
-    const endpointsPayload = wf.nodes.map(n => {
-      const label = n.data.label || "";
-      if (label.includes(" (")) {
-        const [url, methods] = label.split(" (");
-        return { url: url.trim(), methods: methods.replace(")", "").split(", ") };
-      }
-      return { url: label.trim(), methods: ["get"] };
-    });
-
-    const res = await runWorkflow(projectId, environment, endpointsPayload);
+    if (!wf) return;    
+    const res = await runWorkflow(Number(workflowId), environment);
     setResult(res.data);
   };
 

@@ -2,8 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, requests
 from sqlalchemy.orm import Session
 from backend.database import SessionLocal
 from backend.models import Workflow, Project
-from backend.schemas import WorkflowSaveRequest
-from backend.services.executor import execute_workflow
+from backend.schemas import RunWorkflowRequest, WorkflowSaveRequest
 from backend.services.ai_agent import summarize_workflow, summarize_results
 from fastapi.responses import PlainTextResponse
 import json
@@ -47,9 +46,9 @@ def list_workflows(project_id: int, db: Session = Depends(get_db)):
     return out
 
 
-@router.post("/run/{workflow_id}")
-def run_workflow(workflow_id: int, db: Session = Depends(get_db)):
-    wf = db.query(Workflow).filter(Workflow.id == workflow_id).first()
+@router.post("/run_workflow")
+def run_workflow(payload: RunWorkflowRequest, db: Session = Depends(get_db)):
+    wf = db.query(Workflow).filter(Workflow.id == payload.workflow_id).first()
     if not wf:
         return {"error": "Workflow not found"}
 
@@ -90,16 +89,12 @@ def run_workflow(workflow_id: int, db: Session = Depends(get_db)):
 
         # Execute request
         method = methods[0].lower()
-        resp = requests.request(method, f"http://localhost:8000{url}", headers=headers, params=params, json=body)
-        try:
-            data = resp.json()
-        except Exception:
-            data = {"raw": resp.text}
+        resp = {"endpoint": url, "status": "success", "environment":payload.environment ,"headers":headers, "params":params, "json":body}
+        
+        results[node["id"]] = resp
+        context[node["id"]] = resp
 
-        results[node["id"]] = data
-        context[node["id"]] = data
-
-    return {"workflow_id": workflow_id, "results": results}
+    return {"workflow_id": payload.workflow_id, "environment" : payload.environment, "results": results}
 
 
 
@@ -123,7 +118,8 @@ def generate_report(workflow_id: int, db: Session = Depends(get_db)):
             endpoints.append({"url": label.strip(), "methods": ["get"]})
 
     token = f"token_{random.randint(1000,9999)}"
-    results = execute_workflow(endpoints, token=token)
+    results = run_workflow(workflow_id=wf.id, environment="DEV", db=db)["results"]
+
 
     workflow_summary = summarize_workflow({"nodes": nodes, "edges": edges})
     execution_summary = summarize_results({"workflow_results": results})
@@ -156,7 +152,7 @@ def export_report(workflow_id: int, format: str = "markdown", db: Session = Depe
             endpoints.append({"url": label.strip(), "methods": ["get"]})
 
     token = f"token_{random.randint(1000,9999)}"
-    results = execute_workflow(endpoints, token=token)
+    results = run_workflow(workflow_id=wf.id, environment="DEV", db=db)["results"]
 
     workflow_summary = summarize_workflow({"nodes": nodes, "edges": edges})
     execution_summary = summarize_results({"workflow_results": results})

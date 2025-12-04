@@ -27,6 +27,7 @@ const getNodeStyle = (url) => {
 export default function WorkflowEditor() {
   const [projects, setProjects] = useState([]);
   const [projectId, setProjectId] = useState("");
+  const [workflowId, setWorkflowId] = useState("");
   const [nodes, setNodes] = useState([]);
   const [edges, setEdges] = useState([]);
   const [endpoints, setEndpoints] = useState([]);
@@ -156,6 +157,7 @@ export default function WorkflowEditor() {
         position: n.position || { x: 100 + i * 40, y: 100 + (i % 5) * 40 }
       }));
 
+      setWorkflowId(wfId);
       setNodes(normalizedNodes);
       setEdges(parsedEdges);
       setMappings(parsedMappings);
@@ -166,18 +168,13 @@ export default function WorkflowEditor() {
 
   // Run workflow unchanged
   const run = async () => {
-    if (!projectId) return;
-    const endpointsPayload = nodes.map((n) => {
-      const label = n.data.label || "";
-      if (label.includes(" (")) {
-        const [url, methods] = label.split(" (");
-        return { url: url.trim(), methods: methods.replace(")", "").split(", ") };
-      }
-      return { url: label.trim(), methods: ["get"] };
-    });
-    const res = await runWorkflow(projectId, "DEV", endpointsPayload);
-    setResults(res.data);
-  };
+      if (!projectId || !workflowId) return;
+      const wf = workflows.find(w => w.id === Number(workflowId));
+      if (!wf) return;  
+      console.log("Running workflow", workflowId, "in project", projectId);  
+      const res = await runWorkflow(workflowId, environment);
+      setResult(res.data);
+    };
 
   // Reports (optional helper actions)
   const generateReport = async (wfId) => {
