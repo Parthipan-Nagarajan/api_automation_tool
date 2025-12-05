@@ -64,4 +64,36 @@ export const getEndpoints = (projectId) =>
 export const getEndpointFields = (endpointId) =>
   API.get(`/swagger/fields/${endpointId}`);
 
+export const uploadDataSet = (file, projectId, sheetName = null) => {
+  const formData = new FormData();
+  formData.append("file", file);
+  const params = new URLSearchParams();
+  params.append("project_id", projectId);
+  if (sheetName) params.append("sheet_name", sheetName);
+  
+  return API.post(`/datasets/upload?${params}`, formData, {
+    headers: { "Content-Type": "multipart/form-data" }
+  });
+};
+
+export const getDataSets = (projectId) => {
+  return API.get(`/datasets?project_id=${projectId}`);
+};
+
+export const getDataSetDetails = (datasetId) => {
+  return API.get(`/datasets/${datasetId}`);
+};
+
+export const getDataSetStats = (datasetId) => {
+  return API.get(`/datasets/${datasetId}/stats`);
+};
+
+export const deleteDataSet = (datasetId) => {
+  return API.delete(`/datasets/${datasetId}`);
+};
+
+export const executeDataDriven = (config) => {
+  return API.post("/execute-data-driven", config);
+};
+
 export default API;

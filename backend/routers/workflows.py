@@ -1,12 +1,17 @@
 from fastapi import APIRouter, Depends, HTTPException, requests
 from sqlalchemy.orm import Session
 from backend.database import SessionLocal
-from backend.models import Workflow, Project
+from backend.models import Workflow, Project,Endpoint
 from backend.schemas import RunWorkflowRequest, WorkflowSaveRequest
 from backend.services.ai_agent import summarize_workflow, summarize_results
 from fastapi.responses import PlainTextResponse
+from typing import Optional
 import json
 import random
+from backend.models import ExecutionLog
+from datetime import datetime
+import json
+import time
 
 router = APIRouter()
 
@@ -16,6 +21,48 @@ def get_db():
         yield db
     finally:
         db.close()
+
+
+def log_api_execution(
+    db: Session,
+    workflow_id: int,
+    endpoint_id: Optional[int],
+    environment: Optional[str],
+    method: str,
+    url: str,
+    request_headers: Optional[dict],
+    request_body: Optional[dict],
+    response_status: Optional[int],
+    response_headers: Optional[dict],
+    response_body: Optional[dict],
+    start_time: datetime,
+    end_time: datetime,
+    status: str,  # "success", "failed", "timeout"
+    error_message: Optional[str] = None
+):
+    """Log an API execution to the database."""
+    duration_ms = int((end_time - start_time).total_seconds() * 1000)
+    
+    log = ExecutionLog(
+        workflow_id=workflow_id,
+        endpoint_id=endpoint_id,
+        environment=environment,
+        request_method=method,
+        request_url=url,
+        request_headers=json.dumps(request_headers) if request_headers else None,
+        request_body=json.dumps(request_body) if request_body else None,
+        response_status_code=response_status,
+        response_headers=json.dumps(response_headers) if response_headers else None,
+        response_body=json.dumps(response_body) if isinstance(response_body, (dict, list)) else response_body,
+        start_time=start_time,
+        end_time=end_time,
+        duration_ms=duration_ms,
+        status=status,
+        error_message=error_message
+    )
+    db.add(log)
+    db.commit()
+
 
 @router.post("/")
 def save_workflow(payload: WorkflowSaveRequest, db: Session = Depends(get_db)):
@@ -61,6 +108,8 @@ def run_workflow(payload: RunWorkflowRequest, db: Session = Depends(get_db)):
 
     # Execute nodes in order
     for node in nodes:
+        endpointid = node["id"].split("-")[0]
+        endpoint = db.query(Endpoint).filter(Endpoint.id == int(endpointid)).first();
         label = node["data"]["label"]
         url = label.split(" (")[0].strip()
         methods = label.split(" (")[1].replace(")", "").split(", ") if " (" in label else ["GET"]
@@ -88,12 +137,74 @@ def run_workflow(payload: RunWorkflowRequest, db: Session = Depends(get_db)):
                             body[m["to"]] = value
 
         # Execute request
-        method = methods[0].lower()
-        resp = {"endpoint": url, "status": "success", "environment":payload.environment ,"headers":headers, "params":params, "json":body}
-        
+      
+        start_time = datetime.utcnow()
+        try:
+            # Make API call here
+            resp = {"endpoint": url, "status": "success", "environment":payload.environment ,"headers":headers, "params":params, "json":body}
+            end_time = datetime.utcnow()
+            
+            log_api_execution(
+                db=db,
+                workflow_id=payload.workflow_id,
+                endpoint_id=endpoint.id,
+                environment=payload.environment,
+                method=methods[0],
+                url=url,
+                request_headers=dict(headers),
+                request_body=body,
+                response_status="200",
+                response_headers=None,
+                response_body=resp,
+                start_time=start_time,
+                end_time=end_time,
+                status="success",
+                error_message=None
+            )
+            
+        except requests.Timeout:
+            end_time = datetime.utcnow()
+            log_api_execution(
+                db=db,
+                workflow_id=payload.workflow_id,
+                endpoint_id=endpoint.id,
+                environment=payload.environment,
+                method=methods[0],
+                url=url,
+                request_headers=dict(headers),
+                request_body=body,
+                response_status=None,
+                response_headers=None,
+                response_body=None,
+                start_time=start_time,
+                end_time=end_time,
+                status="timeout",
+                error_message="Request timeout after 30s"
+            )        
+            resp = {"endpoint": url, "status": "failure", "environment":payload.environment ,"headers":headers, "params":params, "json":body}
+        except Exception as e:
+            end_time = datetime.utcnow()
+            log_api_execution(
+                db=db,
+                workflow_id=payload.workflow_id,
+                endpoint_id=endpoint.id,
+                environment=payload.environment,
+                method=methods[0],
+                url=url,
+                request_headers=dict(headers),
+                request_body=body,
+                response_status=None,
+                response_headers=None,
+                response_body=None,
+                start_time=start_time,
+                end_time=end_time,
+                status="failed",
+                error_message=str(e)
+            )
+            resp = {"endpoint": url, "status": "failure", "environment":payload.environment ,"headers":headers, "params":params, "json":body}
+
         results[node["id"]] = resp
         context[node["id"]] = resp
-
     return {"workflow_id": payload.workflow_id, "environment" : payload.environment, "results": results}
 
 

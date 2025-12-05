@@ -28,6 +28,7 @@ class Project(Base, AuditMixin):
     environments = relationship("Environment", back_populates="project")
     endpoints = relationship("Endpoint", back_populates="project")
     workflows = relationship("Workflow", back_populates="project")
+    datasets = relationship("DataSet", back_populates="project")
 
 class Environment(Base, AuditMixin):
     __tablename__ = "environments"
@@ -66,3 +67,63 @@ class Workflow(Base, AuditMixin):
     mappings = Column(Text, nullable=True) # JSON string
 
     project = relationship("Project", back_populates="workflows")
+
+class ExecutionLog(Base, AuditMixin):
+    __tablename__ = "execution_logs"
+
+    id = Column(Integer, primary_key=True, index=True)
+    workflow_id = Column(Integer, ForeignKey("workflows.id"), nullable=False)
+    endpoint_id = Column(Integer, ForeignKey("endpoints.id"), nullable=True)
+    environment = Column(String, nullable=False)  # DEV, QA, etc.
+    
+    # Request details
+    request_method = Column(String, nullable=False)  # GET, POST, etc.
+    request_url = Column(String, nullable=False)
+    request_headers = Column(Text, nullable=True)  # JSON string
+    request_body = Column(Text, nullable=True)     # JSON string
+    
+    # Response details
+    response_status_code = Column(Integer, nullable=True)
+    response_headers = Column(Text, nullable=True)  # JSON string
+    response_body = Column(Text, nullable=True)     # JSON string
+    
+    # Execution metadata
+    start_time = Column(DateTime, default=datetime.utcnow, nullable=False)
+    end_time = Column(DateTime, nullable=True)
+    duration_ms = Column(Integer, nullable=True)  # milliseconds
+    
+    # Status & error handling
+    status = Column(String, nullable=False)  # "success", "failed", "timeout"
+    error_message = Column(Text, nullable=True)
+    
+    # Relationships
+    workflow = relationship("Workflow", backref="execution_logs")
+    endpoint = relationship("Endpoint")
+
+class DataSet(Base, AuditMixin):
+    __tablename__ = "datasets"
+
+    id = Column(Integer, primary_key=True, index=True)
+    project_id = Column(Integer, ForeignKey("projects.id"), nullable=False)
+    name = Column(String, nullable=False)
+    file_path = Column(String, nullable=False)  # Store relative path to Excel file
+    sheet_name = Column(String, nullable=False)  # Which sheet in the Excel
+    description = Column(Text, nullable=True)
+    row_count = Column(Integer, default=0)
+    
+    project = relationship("Project", back_populates="datasets")
+    rows = relationship("DataSetRow", back_populates="dataset", cascade="all, delete-orphan")
+
+class DataSetRow(Base, AuditMixin):
+    __tablename__ = "dataset_rows"
+
+    id = Column(Integer, primary_key=True, index=True)
+    dataset_id = Column(Integer, ForeignKey("datasets.id"), nullable=False)
+    row_number = Column(Integer, nullable=False)  # Excel row number
+    data = Column(Text, nullable=False)  # JSON string of {column: value}
+    status = Column(String, default="pending")  # "pending", "executed", "failed"
+    execution_log_id = Column(Integer, ForeignKey("execution_logs.id"), nullable=True)
+    error_message = Column(Text, nullable=True)
+    
+    dataset = relationship("DataSet", back_populates="rows")
+    execution_log = relationship("ExecutionLog")

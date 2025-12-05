@@ -5,6 +5,8 @@ import EnvironmentSetup from "./components/EnvironmentSetup";
 import SwaggerUpload from "./components/SwaggerUpload";
 import ExecutionConsole from "./components/ExecutionConsole";
 import WorkflowEditor from "./components/WorkflowEditor";
+import DataSetManager from "./components/DataSetManager";
+import DataDrivenExecution from "./components/DataDrivenExecution";
 
 function App() {
   return (
@@ -23,6 +25,8 @@ function App() {
         </div>
       </div>
        <WorkflowEditor />
+       <DataSetManager />
+       <DataDrivenExecution />
     </div>
   );
 }

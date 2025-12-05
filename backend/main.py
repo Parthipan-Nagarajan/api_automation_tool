@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from backend.database import Base, engine
-from backend.routers import clients, projects, swagger, environments, workflows
+from backend.routers import clients, projects, swagger, environments, workflows, logs, datasets
 
 # Create tables
 Base.metadata.create_all(bind=engine)
@@ -23,3 +23,5 @@ app.include_router(projects.router, prefix="/projects", tags=["Projects"])
 app.include_router(swagger.router, prefix="/swagger", tags=["Swagger"])
 app.include_router(environments.router, prefix="/environments", tags=["Environments"])
 app.include_router(workflows.router, prefix="/workflows", tags=["Workflows"])
+app.include_router(logs.router, prefix="/api", tags=["logs"])
+app.include_router(datasets.router, prefix="/api", tags=["datasets"])
