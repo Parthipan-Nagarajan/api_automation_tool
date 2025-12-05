@@ -12,8 +12,22 @@ export const createProject = (name, clientId) =>
   API.post("/projects/", null, { params: { name, client_id: clientId } });
 
 export const getEnvironments = () => API.get("/environments/");
-export const createEnvironment = (name, secret, projectId) =>
-  API.post("/environments/", null, { params: { name, secret, project_id: projectId } });
+export const createEnvironment = (name, secret, projectId, headers = []) => {
+  return API.post("/environments", {
+    name,
+    secret,
+    project_id: projectId,
+    headers
+  });
+};
+
+export const updateEnvironment = (envId, data) => {
+  console.log("Updating environment:", envId, data);
+  return API.put(`/environments/${envId}`, {
+    ...data,
+    headers: data.headers || []
+  });
+};
 
 export const uploadSwagger = (file,projectId) => {
   const formData = new FormData();

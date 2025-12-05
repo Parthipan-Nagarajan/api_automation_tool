@@ -146,6 +146,7 @@ export default function WorkflowEditor() {
   // Load workflow unchanged
   const load = (wfId) => {
     const wf = savedWorkflows.find((w) => w.id === wfId);
+    console.log("Loading workflow", wfId, wf);
     if (wf) {
       const parsedNodes = typeof wf.nodes === "string" && wf.nodes ? JSON.parse(wf.nodes) : wf.nodes || [];
       const parsedEdges = typeof wf.edges === "string" && wf.edges ? JSON.parse(wf.edges) : wf.edges || [];
@@ -169,11 +170,11 @@ export default function WorkflowEditor() {
   // Run workflow unchanged
   const run = async () => {
       if (!projectId || !workflowId) return;
-      const wf = workflows.find(w => w.id === Number(workflowId));
+      const wf = savedWorkflows.find(w => w.id === Number(workflowId));
       if (!wf) return;  
       console.log("Running workflow", workflowId, "in project", projectId);  
-      const res = await runWorkflow(workflowId, environment);
-      setResult(res.data);
+      const res = await runWorkflow(Number(workflowId), "DEV");
+      setResults(res.data);
     };
 
   // Reports (optional helper actions)

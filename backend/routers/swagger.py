@@ -27,27 +27,47 @@ async def upload_swagger(file: UploadFile, project_id: int, db: Session = Depend
     paths = swagger_json.get("paths", {})
     endpoints = [{"url": k, "methods": list(v.keys())} for k, v in paths.items()]
 
-    # Clear old endpoints for this project
-    
-    db.query(Endpoint).filter(Endpoint.project_id == project_id).delete()
+    # Get existing endpoints for this project
+    existing_endpoints = db.query(Endpoint).filter(Endpoint.project_id == project_id).all()
+    existing_map = {ep.url: ep for ep in existing_endpoints}
 
+    added = []
+    updated = []
+    
     for path, methods in swagger_json.get("paths", {}).items():
         for method, schema in methods.items():            
             request_fields, response_fields = extract_fields_from_schema(schema)
-
-        ep = Endpoint(
-            project_id=project_id,
-            url=path,
-            methods=json.dumps([method.upper()]),
-            swagger_schema=json.dumps(schema),
-            request_fields=json.dumps(request_fields),
-            response_fields=json.dumps(response_fields)
-        )
-        db.add(ep)
+            
+            if path in existing_map:
+                # Update existing endpoint
+                ep = existing_map[path]
+                ep.methods = json.dumps([method.upper()])
+                ep.swagger_schema = json.dumps(schema)
+                ep.request_fields = json.dumps(request_fields)
+                ep.response_fields = json.dumps(response_fields)
+                updated.append(path)
+            else:
+                # Add new endpoint
+                ep = Endpoint(
+                    project_id=project_id,
+                    url=path,
+                    methods=json.dumps([method.upper()]),
+                    swagger_schema=json.dumps(schema),
+                    request_fields=json.dumps(request_fields),
+                    response_fields=json.dumps(response_fields)
+                )
+                db.add(ep)
+                added.append(path)
 
     db.commit()
    
-    return {"project_id": project_id, "endpoints": endpoints}
+    return {
+        "project_id": project_id,
+        "endpoints": endpoints,
+        "added": added,
+        "updated": updated,
+        "total": len(endpoints)
+    }
 
 @router.get("/endpoints/{project_id}")
 def get_endpoints(project_id: int, db: Session = Depends(get_db)):

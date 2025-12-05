@@ -35,6 +35,7 @@ class Environment(Base, AuditMixin):
     id = Column(Integer, primary_key=True, index=True)
     name = Column(String, nullable=False)
     secret = Column(String, nullable=True)
+    headers = Column(Text, nullable=True)  # JSON string of [{key, value}]
     project_id = Column(Integer, ForeignKey("projects.id"), nullable=False)
 
     project = relationship("Project", back_populates="environments")
