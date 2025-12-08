@@ -96,4 +96,31 @@ export const executeDataDriven = (config) => {
   return API.post("/execute-data-driven", config);
 };
 
+export const getLogs = (workflowId = null, environmentId = null, status = null, limit = 100, offset = 0) => {
+  const params = new URLSearchParams();
+  if (workflowId) params.append("workflow_id", workflowId);
+  if (environmentId) params.append("environment_id", environmentId);
+  if (status) params.append("status", status);
+  params.append("limit", limit);
+  params.append("offset", offset);
+  
+  return API.get(`/api/logs?${params}`);
+};
+
+export const getLogDetail = (logId) => {
+  return API.get(`/api/logs/${logId}`);
+};
+
+export const getWorkflowStats = (workflowId) => {
+  return API.get(`/api/logs/workflow/${workflowId}/stats`);
+};
+
+export const deleteLog = (logId) => {
+  return API.delete(`/api/logs/${logId}`);
+};
+
+export const deleteWorkflowLogs = (workflowId) => {
+  return API.delete(`/api/logs/workflow/${workflowId}`);
+};
+
 export default API;

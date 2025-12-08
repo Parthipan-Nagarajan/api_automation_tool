@@ -1,6 +1,7 @@
 // frontend/src/components/DataDrivenExecution.js
 import React, { useState, useEffect } from "react";
 import { getProjects, getWorkflows, getDataSets, getDataSetDetails, getEnvironments, executeDataDriven } from "../api";
+import Dropdown from "./Dropdown";
 
 export default function DataDrivenExecution() {
   const [projects, setProjects] = useState([]);
@@ -130,14 +131,13 @@ export default function DataDrivenExecution() {
         <div style={{ marginBottom: 12 }}>
           <label>
             Project:
-            <select
+            <Dropdown
+              label="Project"
               value={selectedProject}
-              onChange={e => setSelectedProject(e.target.value)}
-              style={{ marginLeft: 8, padding: 6 }}
-            >
-              <option value="">-- Select --</option>
-              {projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-            </select>
+              onChange={setSelectedProject}
+              options={projects.map(p => ({ value: p.id, label: p.name }))}
+              placeholder="-- Select --"
+            />
           </label>
         </div>
 
@@ -146,42 +146,45 @@ export default function DataDrivenExecution() {
             <div style={{ marginBottom: 12 }}>
               <label>
                 Workflow:
-                <select
+                <Dropdown
+                  label="Workflow"
                   value={selectedWorkflow}
-                  onChange={e => setSelectedWorkflow(e.target.value)}
-                  style={{ marginLeft: 8, padding: 6 }}
-                >
-                  <option value="">-- Select --</option>
-                  {workflows.map(wf => <option key={wf.id} value={wf.id}>{wf.name}</option>)}
-                </select>
+                  onChange={setSelectedWorkflow}
+                  options={workflows.map(wf => ({ value: wf.id, label: wf.name }))}
+                  placeholder="-- Select --"
+                />
               </label>
             </div>
 
             <div style={{ marginBottom: 12 }}>
               <label>
                 Dataset:
-                <select
+                <Dropdown
+                  label="Dataset"
                   value={selectedDataset}
-                  onChange={e => setSelectedDataset(e.target.value)}
-                  style={{ marginLeft: 8, padding: 6 }}
-                >
-                  <option value="">-- Select --</option>
-                  {datasets.map(ds => <option key={ds.id} value={ds.id}>{ds.name} ({ds.row_count} rows)</option>)}
-                </select>
+                  onChange={setSelectedDataset}
+                  options={datasets.map(ds => ({ 
+                    value: ds.id, 
+                    label: `${ds.name} (${ds.row_count} rows)` 
+                  }))}
+                  placeholder="-- Select --"
+                />
               </label>
             </div>
 
             <div style={{ marginBottom: 12 }}>
               <label>
                 Environment:
-                <select
+                <Dropdown
+                  label="Environment"
                   value={selectedEnvironment}
-                  onChange={e => setSelectedEnvironment(e.target.value)}
-                  style={{ marginLeft: 8, padding: 6 }}
-                >
-                  <option value="">-- Select --</option>
-                  {environments.map(env => <option key={env.id} value={env.id}>{env.name} (Project {env.project_id})</option>)}
-                </select>
+                  onChange={setSelectedEnvironment}
+                  options={environments.map(env => ({ 
+                    value: env.id, 
+                    label: `${env.name} (Project ${env.project_id})` 
+                  }))}
+                  placeholder="-- Select --"
+                />
               </label>
             </div>
           </>

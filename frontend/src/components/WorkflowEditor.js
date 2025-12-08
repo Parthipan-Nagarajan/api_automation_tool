@@ -10,7 +10,7 @@ import {
   exportWorkflowReport
 } from "../api";
 import MappingPanel from "./MappingPanel";
-
+import Dropdown from "./Dropdown";
 
 // Helper: color-coded node styling
 const getNodeStyle = (url) => {
@@ -193,14 +193,13 @@ export default function WorkflowEditor() {
       {/* Sidebar */}
       <div style={{ width: "280px", borderRight: "1px solid #ddd", padding: 12 }}>
         <h3 style={{ marginTop: 0 }}>Select project</h3>
-        <select value={projectId} onChange={(e) => setProjectId(e.target.value)}>
-          <option value="">-- Choose Project --</option>
-          {projects.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name}
-            </option>
-          ))}
-        </select>
+        <Dropdown
+  label="Select Project"
+  value={projectId}
+  onChange={setProjectId}
+  options={projects.map(p => ({ value: p.id, label: p.name }))}
+  placeholder="-- Select a project --"
+/>
 
         {projectId && (
           <>

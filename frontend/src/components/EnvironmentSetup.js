@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { getEnvironments, createEnvironment, getProjects, updateEnvironment } from "../api";
+import Dropdown from "./Dropdown";
 
 function normalizeHeaders(raw) {
   if (!raw) return [];
@@ -118,23 +119,34 @@ export default function EnvironmentSetup() {
   };
 
   return (
-    <div style={{ border: "1px solid #ddd", padding: 10, marginTop: 10 }}>
-      <h2>Environment Setup</h2>
+    <div className="card">
+      <h2>⚙️ Environment Setup</h2>
       
       {/* Create new environment */}
       <div style={{ marginBottom: 20, padding: 10, backgroundColor: "#f9f9f9" }}>
         <h3>Create Environment</h3>
         <div style={{ marginBottom: 10 }}>
-          <select value={projectId} onChange={e => setProjectId(e.target.value)}>
-            <option value="">Select project</option>
-            {projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-          </select>
-          <select value={name} onChange={e => setName(e.target.value)} style={{ marginLeft: 8 }}>
-            <option>DEV</option>
-            <option>ST</option>
-            <option>RT</option>
-            <option>PROD</option>
-          </select>
+          <Dropdown
+            label="Select Project"
+            value={projectId}
+            onChange={(value) => setProjectId(value)}
+            options={projects.map(p => ({ value: p.id, label: p.name }))}
+            placeholder="-- Select a project --"
+            fullWidth
+          />
+
+          <Dropdown
+            label="Environment"
+            value={name}
+            onChange={(value) => setName(value)}
+            options={[
+              { value: "DEV", label: "DEV" },
+              { value: "ST", label: "ST" },
+              { value: "RT", label: "RT" },
+              { value: "PROD", label: "PROD" }
+            ]}
+          />
+
           <input
             value={secret}
             onChange={e => setSecret(e.target.value)}

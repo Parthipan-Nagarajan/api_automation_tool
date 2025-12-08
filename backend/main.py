@@ -2,6 +2,10 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from backend.database import Base, engine
 from backend.routers import clients, projects, swagger, environments, workflows, logs, datasets
+from dotenv import load_dotenv
+
+# Load environment variables from .env file
+load_dotenv()
 
 # Create tables
 Base.metadata.create_all(bind=engine)

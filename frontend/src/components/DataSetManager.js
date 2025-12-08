@@ -2,6 +2,7 @@
 import React, { useState, useEffect } from "react";
 import { uploadDataSet, getDataSets, getDataSetDetails, deleteDataSet, getDataSetStats } from "../api";
 import { getProjects } from "../api";
+import Dropdown from "./Dropdown";
 
 export default function DataSetManager() {
   const [datasets, setDatasets] = useState([]);
@@ -103,20 +104,6 @@ export default function DataSetManager() {
       {/* Upload Section */}
       <div style={{ marginBottom: 20, padding: 12, backgroundColor: "#f9f9f9", borderRadius: 4 }}>
         <h3>Upload Test Data</h3>
-        <div style={{ marginBottom: 10 }}>
-          <label>
-            Select Project:
-            <select
-              value={selectedProject}
-              onChange={e => setSelectedProject(e.target.value)}
-              style={{ marginLeft: 8, padding: 6 }}
-            >
-              <option value="">-- Select --</option>
-              {projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-            </select>
-          </label>
-        </div>
-
         <div style={{ marginBottom: 10 }}>
           <label>
             Excel File:

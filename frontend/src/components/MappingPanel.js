@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import Dropdown from "./Dropdown";
 
 export default function MappingPanel({ sourceId, targetId, sourceFields, targetFields, onSave, onClose }) {
   const [mappings, setMappings] = useState([{ from: "", to: "" }]);
@@ -25,6 +26,9 @@ export default function MappingPanel({ sourceId, targetId, sourceFields, targetF
     onClose();
   };
 
+  const fromOptions = sourceFields;
+  const toOptions = targetFields;
+
   return (
     <div
       style={{
@@ -43,20 +47,23 @@ export default function MappingPanel({ sourceId, targetId, sourceFields, targetF
       <h4 style={{ marginTop: 0 }}>Configure mappings</h4>
       {mappings.map((m, idx) => (
         <div key={idx} style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 8 }}>
-          <select value={m.from} onChange={(e) => updateMapping(idx, "from", e.target.value)} style={{ flex: 1 }}>
-            <option value="">Select source field</option>
-            {console.log("Rendering source fields", sourceFields)}
-            {sourceFields.map((f) => (
-              <option key={f} value={f}>{f}</option>
-            ))}
-          </select>
+          <Dropdown
+            label="From"
+            value={m.from}
+            onChange={(val) => updateMapping(idx, "from", val)}
+            options={fromOptions.map(opt => ({ value: opt, label: opt }))}
+            placeholder="Select field"
+            style={{ flex: 1 }}
+          />
           <span>→</span>
-          <select value={m.to} onChange={(e) => updateMapping(idx, "to", e.target.value)} style={{ flex: 1 }}>
-            <option value="">Select target field</option>
-            {targetFields.map((f) => (
-              <option key={f} value={f}>{f}</option>
-            ))}
-          </select>
+          <Dropdown
+            label="To"
+            value={m.to}
+            onChange={(val) => updateMapping(idx, "to", val)}
+            options={toOptions.map(opt => ({ value: opt, label: opt }))}
+            placeholder="Select variable"
+            style={{ flex: 1 }}
+          />
           <button onClick={() => removeMapping(idx)}>✕</button>
         </div>
       ))}

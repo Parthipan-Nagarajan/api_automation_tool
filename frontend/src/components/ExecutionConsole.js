@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { getProjects, getWorkflows, runWorkflow } from "../api";
+import Dropdown from "./Dropdown";
 
 export default function ExecutionConsole() {
   const [projects, setProjects] = useState([]);
@@ -8,6 +9,7 @@ export default function ExecutionConsole() {
   const [workflowId, setWorkflowId] = useState("");
   const [environment, setEnvironment] = useState("DEV");
   const [result, setResult] = useState(null);
+  const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     getProjects().then(res => setProjects(res.data));
@@ -23,43 +25,71 @@ export default function ExecutionConsole() {
   const run = async () => {
     if (!projectId || !workflowId) return;
     const wf = workflows.find(w => w.id === Number(workflowId));
-    if (!wf) return;    
+    if (!wf) return;
+    setLoading(true);
     const res = await runWorkflow(Number(workflowId), environment);
     setResult(res.data);
+    setLoading(false);
   };
 
   return (
     <div style={{ border: "1px solid #ddd", padding: 10, marginTop: 10 }}>
       <h2>Execution Console</h2>
-      <div>
-        <select value={projectId} onChange={e => setProjectId(e.target.value)}>
-          <option value="">Select project</option>
-          {projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-        </select>
-
-        {projectId && (
-          <>
-            <select value={workflowId} onChange={e => setWorkflowId(e.target.value)} style={{ marginLeft: 8 }}>
-              <option value="">Select workflow</option>
-              {workflows.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}
-            </select>
-
-            <select value={environment} onChange={e => setEnvironment(e.target.value)} style={{ marginLeft: 8 }}>
-              <option>DEV</option>
-              <option>ST</option>
-              <option>RT</option>
-              <option>PROD</option>
-            </select>
-
-            <button onClick={run} style={{ marginLeft: 8 }}>Run Workflow</button>
-          </>
-        )}
+      <div className="form-row">
+        <Dropdown
+          label="Select Project"
+          value={projectId}
+          onChange={setProjectId}
+          options={projects.map(p => ({ value: p.id, label: p.name }))}
+          placeholder="-- Select a project --"
+        />
       </div>
 
+      {projectId && (
+        <div className="form-row">
+          <Dropdown
+            label="Select Workflow"
+            value={workflowId}
+            onChange={setWorkflowId}
+            options={workflows.map(w => ({ value: w.id, label: w.name }))}
+            placeholder="-- Select a workflow --"
+          />
+
+          <Dropdown
+            label="Environment"
+            value={environment}
+            onChange={setEnvironment}
+            options={[
+              { value: "DEV", label: "DEV" },
+              { value: "ST", label: "ST" },
+              { value: "RT", label: "RT" },
+              { value: "PROD", label: "PROD" }
+            ]}
+          />
+        </div>
+      )}
+
+      <button
+        className="btn btn-success"
+        onClick={run}
+        disabled={!projectId || !workflowId || loading}
+        style={{ marginTop: 8 }}
+      >
+        {loading ? "Running..." : "▶️ Run Workflow"}
+      </button>
+
       {result && (
-        <div style={{ marginTop: 10 }}>
-          <h3>Result</h3>
-          <pre style={{ background: "#f6f8fa", padding: 10 }}>
+        <div className="mt-3 card">
+          <h3>Execution Result</h3>
+          <pre
+            style={{
+              background: "#f6f8fa",
+              padding: 16,
+              borderRadius: 4,
+              overflow: "auto",
+              border: "1px solid var(--border)"
+            }}
+          >
             {JSON.stringify(result, null, 2)}
           </pre>
         </div>

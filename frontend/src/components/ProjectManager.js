@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { getProjects, createProject, getClients } from "../api";
+import Dropdown from "./Dropdown";
 
 export default function ProjectManager() {
   const [projects, setProjects] = useState([]);
@@ -21,19 +22,52 @@ export default function ProjectManager() {
   };
 
   return (
-    <div style={{ border: "1px solid #ddd", padding: 10, marginTop: 10 }}>
-      <h2>Projects</h2>
-      <div>
-        <input value={name} onChange={e => setName(e.target.value)} placeholder="Project name" />
-        <select value={clientId} onChange={e => setClientId(e.target.value)} style={{ marginLeft: 8 }}>
-          <option value="">Select client</option>
-          {clients.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-        </select>
-        <button onClick={addProject} style={{ marginLeft: 8 }}>Add</button>
+    <div className="card">
+      <h2>📁 Projects</h2>
+      <div className="form-group">
+        <input 
+          value={name} 
+          onChange={e => setName(e.target.value)} 
+          placeholder="Project name"
+          className="form-control"
+        />
       </div>
-      <ul>
-        {projects.map(p => <li key={p.id}>{p.name} (id: {p.id}) - client {p.client_id}</li>)}
-      </ul>
+      <div className="form-group">
+        <Dropdown
+          label="Select Client"
+          value={clientId}
+          onChange={setClientId}
+          options={clients.map(c => ({ value: c.id, label: c.name }))}
+          placeholder="-- Select a client --"
+        />
+      </div>
+      <button className="btn btn-primary" onClick={addProject}>Add Project</button>
+      
+      <div className="mt-3">
+        <h3>Projects List</h3>
+        {projects.length === 0 ? (
+          <p className="text-muted">No projects yet.</p>
+        ) : (
+          <table>
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Client ID</th>
+                <th>Project ID</th>
+              </tr>
+            </thead>
+            <tbody>
+              {projects.map(p => (
+                <tr key={p.id}>
+                  <td>{p.name}</td>
+                  <td>{p.client_id}</td>
+                  <td>{p.id}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
     </div>
   );
 }
