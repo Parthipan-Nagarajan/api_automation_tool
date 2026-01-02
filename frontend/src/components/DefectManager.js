@@ -7,8 +7,11 @@ export default function DefectManager() {
     status: "",
     severity: "",
     priority: "",
+    category: "",
     assigned_to: "",
-    execution_log_id: ""
+    execution_log_id: "",
+    is_blocker: "",
+    test_run_id: ""
   });
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [selectedDefect, setSelectedDefect] = useState(null);
@@ -18,14 +21,33 @@ export default function DefectManager() {
     description: "",
     status: "open",
     severity: "medium",
-    priority: "medium",
-    execution_log_id: "",
+    priority: "P2",
+    category: "schema",
+    linked_test_case_id: "",
+    linked_step_id: "",
+    assertion_type: "",
+    expected_value: "",
+    actual_value: "",
+    request_details: "",
+    response_details: "",
+    latency_ms: "",
+    reproducibility: "always",
+    environment: "",
+    created_by_agent: "validator",
+    root_cause_summary: "",
+    suggested_fix: "",
+    correlation_id: "",
+    workflow_id: "",
+    test_run_id: "",
+    retry_attempts: 0,
+    is_blocker: false,
+    is_auto_created: true,
+    is_duplicate_of: "",
+    linked_requirements: [],
+    linked_api_spec_section: "",
     assigned_to: "",
     reported_by: "",
     steps_to_reproduce: "",
-    expected_result: "",
-    actual_result: "",
-    environment: "",
     tags: []
   });
 
@@ -36,7 +58,7 @@ export default function DefectManager() {
   const loadDefects = async () => {
     try {
       const cleanFilters = Object.fromEntries(
-        Object.entries(filters).filter(([_, v]) => v !== "")
+        Object.entries(filters).filter(([_, v]) => v !== "" && v !== false)
       );
       const res = await getDefects(cleanFilters);
       setDefects(res.data);
@@ -50,7 +72,14 @@ export default function DefectManager() {
       const defectData = {
         ...formData,
         execution_log_id: formData.execution_log_id ? parseInt(formData.execution_log_id) : null,
-        tags: formData.tags.length > 0 ? formData.tags : null
+        latency_ms: formData.latency_ms ? parseFloat(formData.latency_ms) : null,
+        retry_attempts: formData.retry_attempts || 0,
+        tags: formData.tags.length > 0 ? formData.tags : [],
+        linked_requirements: formData.linked_requirements.length > 0 ? formData.linked_requirements : [],
+        request_details: formData.request_details ? JSON.parse(formData.request_details) : {},
+        response_details: formData.response_details ? JSON.parse(formData.response_details) : {},
+        environment: formData.environment ? JSON.parse(formData.environment) : null,
+        agent_trace: null
       };
       await createDefect(defectData);
       setShowCreateForm(false);
@@ -59,14 +88,33 @@ export default function DefectManager() {
         description: "",
         status: "open",
         severity: "medium",
-        priority: "medium",
-        execution_log_id: "",
+        priority: "P2",
+        category: "schema",
+        linked_test_case_id: "",
+        linked_step_id: "",
+        assertion_type: "",
+        expected_value: "",
+        actual_value: "",
+        request_details: "",
+        response_details: "",
+        latency_ms: "",
+        reproducibility: "always",
+        environment: "",
+        created_by_agent: "validator",
+        root_cause_summary: "",
+        suggested_fix: "",
+        correlation_id: "",
+        workflow_id: "",
+        test_run_id: "",
+        retry_attempts: 0,
+        is_blocker: false,
+        is_auto_created: true,
+        is_duplicate_of: "",
+        linked_requirements: [],
+        linked_api_spec_section: "",
         assigned_to: "",
         reported_by: "",
         steps_to_reproduce: "",
-        expected_result: "",
-        actual_result: "",
-        environment: "",
         tags: []
       });
       loadDefects();
@@ -112,6 +160,19 @@ export default function DefectManager() {
     }
   };
 
+  const parseJsonField = (value, defaultValue = null) => {
+    if (value === null || value === undefined) return defaultValue;
+    if (typeof value === 'object') return value;
+    if (typeof value === 'string') {
+      try {
+        return JSON.parse(value);
+      } catch (e) {
+        return defaultValue;
+      }
+    }
+    return defaultValue;
+  };
+
   const getStatusColor = (status) => {
     switch (status) {
       case "open": return "#dc3545";
@@ -146,9 +207,10 @@ export default function DefectManager() {
           >
             <option value="">All Status</option>
             <option value="open">Open</option>
+            <option value="triaged">Triaged</option>
             <option value="in_progress">In Progress</option>
+            <option value="resolved">Resolved</option>
             <option value="closed">Closed</option>
-            <option value="rejected">Rejected</option>
           </select>
           <select
             value={filters.severity}
@@ -165,10 +227,21 @@ export default function DefectManager() {
             onChange={(e) => setFilters({...filters, priority: e.target.value})}
           >
             <option value="">All Priority</option>
-            <option value="low">Low</option>
-            <option value="medium">Medium</option>
-            <option value="high">High</option>
-            <option value="urgent">Urgent</option>
+            <option value="P0">P0</option>
+            <option value="P1">P1</option>
+            <option value="P2">P2</option>
+            <option value="P3">P3</option>
+          </select>
+          <select
+            value={filters.category}
+            onChange={(e) => setFilters({...filters, category: e.target.value})}
+          >
+            <option value="">All Categories</option>
+            <option value="status_code">Status Code</option>
+            <option value="schema">Schema</option>
+            <option value="business_rule">Business Rule</option>
+            <option value="performance">Performance</option>
+            <option value="other">Other</option>
           </select>
           <input
             type="text"
@@ -177,11 +250,19 @@ export default function DefectManager() {
             onChange={(e) => setFilters({...filters, assigned_to: e.target.value})}
           />
           <input
-            type="number"
-            placeholder="Execution Log ID"
-            value={filters.execution_log_id}
-            onChange={(e) => setFilters({...filters, execution_log_id: e.target.value})}
+            type="text"
+            placeholder="Test Run ID"
+            value={filters.test_run_id}
+            onChange={(e) => setFilters({...filters, test_run_id: e.target.value})}
           />
+          <label style={{ display: "flex", alignItems: "center", gap: "5px" }}>
+            <input
+              type="checkbox"
+              checked={filters.is_blocker === "true"}
+              onChange={(e) => setFilters({...filters, is_blocker: e.target.checked ? "true" : ""})}
+            />
+            Blockers Only
+          </label>
         </div>
       </div>
 
@@ -197,9 +278,9 @@ export default function DefectManager() {
 
       {/* Create Defect Form */}
       {showCreateForm && (
-        <div className="card" style={{ marginBottom: "20px" }}>
+        <div className="card" style={{ marginBottom: "20px", maxHeight: "600px", overflowY: "auto" }}>
           <h3>Create New Defect</h3>
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px" }}>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px", marginBottom: "10px" }}>
             <input
               type="text"
               placeholder="Title *"
@@ -207,83 +288,107 @@ export default function DefectManager() {
               onChange={(e) => setFormData({...formData, title: e.target.value})}
               required
             />
-            <select
-              value={formData.status}
-              onChange={(e) => setFormData({...formData, status: e.target.value})}
-            >
+            <input
+              type="text"
+              placeholder="Category *"
+              value={formData.category}
+              onChange={(e) => setFormData({...formData, category: e.target.value})}
+              required
+            />
+            <select value={formData.status} onChange={(e) => setFormData({...formData, status: e.target.value})}>
               <option value="open">Open</option>
+              <option value="triaged">Triaged</option>
               <option value="in_progress">In Progress</option>
+              <option value="resolved">Resolved</option>
               <option value="closed">Closed</option>
-              <option value="rejected">Rejected</option>
             </select>
-            <select
-              value={formData.severity}
-              onChange={(e) => setFormData({...formData, severity: e.target.value})}
+            <select value={formData.severity} onChange={(e) => setFormData({...formData, severity: e.target.value})}
             >
               <option value="low">Low</option>
               <option value="medium">Medium</option>
               <option value="high">High</option>
               <option value="critical">Critical</option>
             </select>
-            <select
-              value={formData.priority}
-              onChange={(e) => setFormData({...formData, priority: e.target.value})}
-            >
-              <option value="low">Low</option>
-              <option value="medium">Medium</option>
-              <option value="high">High</option>
-              <option value="urgent">Urgent</option>
+            <select value={formData.priority} onChange={(e) => setFormData({...formData, priority: e.target.value})}>
+              <option value="P0">P0 - Urgent</option>
+              <option value="P1">P1 - High</option>
+              <option value="P2">P2 - Medium</option>
+              <option value="P3">P3 - Low</option>
             </select>
-            <input
-              type="number"
-              placeholder="Execution Log ID"
-              value={formData.execution_log_id}
-              onChange={(e) => setFormData({...formData, execution_log_id: e.target.value})}
-            />
-            <input
-              type="text"
-              placeholder="Assigned To"
-              value={formData.assigned_to}
-              onChange={(e) => setFormData({...formData, assigned_to: e.target.value})}
-            />
-            <input
-              type="text"
-              placeholder="Reported By"
-              value={formData.reported_by}
-              onChange={(e) => setFormData({...formData, reported_by: e.target.value})}
-            />
-            <input
-              type="text"
-              placeholder="Environment"
-              value={formData.environment}
-              onChange={(e) => setFormData({...formData, environment: e.target.value})}
-            />
+            <input type="text" placeholder="Linked Test Case ID *" value={formData.linked_test_case_id} onChange={(e) => setFormData({...formData, linked_test_case_id: e.target.value})} />
+            <input type="text" placeholder="Linked Step ID" value={formData.linked_step_id} onChange={(e) => setFormData({...formData, linked_step_id: e.target.value})} />
+            <input type="text" placeholder="Assertion Type" value={formData.assertion_type} onChange={(e) => setFormData({...formData, assertion_type: e.target.value})} />
+            <select value={formData.reproducibility} onChange={(e) => setFormData({...formData, reproducibility: e.target.value})}>
+              <option value="always">Always Reproducible</option>
+              <option value="intermittent">Intermittent</option>
+              <option value="unable_to_reproduce">Unable to Reproduce</option>
+            </select>
+            <input type="text" placeholder="Root Cause Summary" value={formData.root_cause_summary} onChange={(e) => setFormData({...formData, root_cause_summary: e.target.value})} />
+            <input type="text" placeholder="Suggested Fix" value={formData.suggested_fix} onChange={(e) => setFormData({...formData, suggested_fix: e.target.value})} />
+            <input type="text" placeholder="Correlation ID" value={formData.correlation_id} onChange={(e) => setFormData({...formData, correlation_id: e.target.value})} />
+            <input type="text" placeholder="Workflow ID" value={formData.workflow_id} onChange={(e) => setFormData({...formData, workflow_id: e.target.value})} />
+            <input type="text" placeholder="Test Run ID" value={formData.test_run_id} onChange={(e) => setFormData({...formData, test_run_id: e.target.value})} />
+            <input type="text" placeholder="Assigned To" value={formData.assigned_to} onChange={(e) => setFormData({...formData, assigned_to: e.target.value})} />
+            <input type="text" placeholder="Reported By" value={formData.reported_by} onChange={(e) => setFormData({...formData, reported_by: e.target.value})} />
+            <input type="number" placeholder="Latency (ms)" value={formData.latency_ms} onChange={(e) => setFormData({...formData, latency_ms: e.target.value})} />
+            <input type="number" placeholder="Retry Attempts" value={formData.retry_attempts} onChange={(e) => setFormData({...formData, retry_attempts: e.target.value})} />
+            <input type="text" placeholder="API Spec Section" value={formData.linked_api_spec_section} onChange={(e) => setFormData({...formData, linked_api_spec_section: e.target.value})} />
+            <input type="text" placeholder="Duplicate Of (Defect ID)" value={formData.is_duplicate_of} onChange={(e) => setFormData({...formData, is_duplicate_of: e.target.value})} />
           </div>
           <textarea
-            placeholder="Description"
+            placeholder="Description *"
             value={formData.description}
             onChange={(e) => setFormData({...formData, description: e.target.value})}
-            rows="3"
+            rows="2"
             style={{ width: "100%", marginTop: "10px" }}
+            required
           />
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px", marginTop: "10px" }}>
+            <textarea
+              placeholder="Expected Value (JSON)"
+              value={formData.expected_value}
+              onChange={(e) => setFormData({...formData, expected_value: e.target.value})}
+              rows="2"
+            />
+            <textarea
+              placeholder="Actual Value (JSON)"
+              value={formData.actual_value}
+              onChange={(e) => setFormData({...formData, actual_value: e.target.value})}
+              rows="2"
+            />
+          </div>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px", marginTop: "10px" }}>
+            <textarea
+              placeholder="Request Details (JSON)"
+              value={formData.request_details}
+              onChange={(e) => setFormData({...formData, request_details: e.target.value})}
+              rows="2"
+            />
+            <textarea
+              placeholder="Response Details (JSON)"
+              value={formData.response_details}
+              onChange={(e) => setFormData({...formData, response_details: e.target.value})}
+              rows="2"
+            />
+          </div>
           <textarea
             placeholder="Steps to Reproduce"
             value={formData.steps_to_reproduce}
             onChange={(e) => setFormData({...formData, steps_to_reproduce: e.target.value})}
-            rows="3"
+            rows="2"
             style={{ width: "100%", marginTop: "10px" }}
           />
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px", marginTop: "10px" }}>
             <textarea
-              placeholder="Expected Result"
-              value={formData.expected_result}
-              onChange={(e) => setFormData({...formData, expected_result: e.target.value})}
+              placeholder="Expected Value (JSON)"
+              value={formData.expected_value}
+              onChange={(e) => setFormData({...formData, expected_value: e.target.value})}
               rows="2"
             />
             <textarea
-              placeholder="Actual Result"
-              value={formData.actual_result}
-              onChange={(e) => setFormData({...formData, actual_result: e.target.value})}
+              placeholder="Actual Value (JSON)"
+              value={formData.actual_value}
+              onChange={(e) => setFormData({...formData, actual_value: e.target.value})}
               rows="2"
             />
           </div>
@@ -335,15 +440,18 @@ export default function DefectManager() {
                       {defect.reported_by && <span>Reported: {defect.reported_by} | </span>}
                       Created: {new Date(defect.created_at).toLocaleDateString()}
                     </div>
-                    {defect.tags && defect.tags.length > 0 && (
-                      <div style={{ marginTop: "5px" }}>
-                        {defect.tags.map((tag, idx) => (
-                          <span key={idx} style={{ background: "#f0f0f0", padding: "2px 6px", marginRight: "5px", borderRadius: "3px", fontSize: "0.8em" }}>
-                            {tag}
-                          </span>
-                        ))}
-                      </div>
-                    )}
+                    {(() => {
+                      const tags = parseJsonField(defect.tags, []);
+                      return tags && Array.isArray(tags) && tags.length > 0 && (
+                        <div style={{ marginTop: "5px" }}>
+                          {tags.map((tag, idx) => (
+                            <span key={idx} style={{ background: "#f0f0f0", padding: "2px 6px", marginRight: "5px", borderRadius: "3px", fontSize: "0.8em" }}>
+                              {tag}
+                            </span>
+                          ))}
+                        </div>
+                      );
+                    })()}
                   </div>
                   <div style={{ display: "flex", gap: "5px" }}>
                     <button
@@ -370,8 +478,8 @@ export default function DefectManager() {
                       </div>
                       <div>
                         <strong>Expected vs Actual:</strong>
-                        <p><strong>Expected:</strong> {defect.expected_result || "Not specified"}</p>
-                        <p><strong>Actual:</strong> {defect.actual_result || "Not specified"}</p>
+                        <p><strong>Expected:</strong> {typeof defect.expected_value === 'object' ? JSON.stringify(defect.expected_value) : (defect.expected_value || "Not specified")}</p>
+                        <p><strong>Actual:</strong> {typeof defect.actual_value === 'object' ? JSON.stringify(defect.actual_value) : (defect.actual_value || "Not specified")}</p>
                       </div>
                     </div>
 
@@ -384,9 +492,10 @@ export default function DefectManager() {
                           onChange={(e) => handleUpdateDefect(defect.id, { status: e.target.value })}
                         >
                           <option value="open">Open</option>
+                          <option value="triaged">Triaged</option>
                           <option value="in_progress">In Progress</option>
+                          <option value="resolved">Resolved</option>
                           <option value="closed">Closed</option>
-                          <option value="rejected">Rejected</option>
                         </select>
                         <select
                           value={defect.severity}
@@ -406,21 +515,41 @@ export default function DefectManager() {
                       </div>
                     </div>
 
+                    {/* Extended Details */}
+                    <div style={{ marginBottom: "15px", padding: "10px", background: "#f9f9f9", borderRadius: "4px" }}>
+                      <strong>Extended Details:</strong>
+                      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px", marginTop: "10px", fontSize: "0.9em" }}>
+                        {defect.category && <div><strong>Category:</strong> {defect.category}</div>}
+                        {defect.priority && <div><strong>Priority:</strong> {defect.priority}</div>}
+                        {defect.reproducibility && <div><strong>Reproducibility:</strong> {defect.reproducibility}</div>}
+                        {defect.latency_ms && <div><strong>Latency:</strong> {defect.latency_ms}ms</div>}
+                        {defect.is_blocker && <div><strong>Blocker:</strong> {String(defect.is_blocker)}</div>}
+                        {defect.correlation_id && <div><strong>Correlation ID:</strong> {defect.correlation_id}</div>}
+                        {defect.test_run_id && <div><strong>Test Run:</strong> {defect.test_run_id}</div>}
+                        {defect.linked_api_spec_section && <div><strong>API Spec:</strong> {defect.linked_api_spec_section}</div>}
+                        {defect.root_cause_summary && <div><strong>Root Cause:</strong> {defect.root_cause_summary}</div>}
+                        {defect.suggested_fix && <div><strong>Suggested Fix:</strong> {defect.suggested_fix}</div>}
+                      </div>
+                    </div>
+
                     {/* Comments Section */}
                     <div>
                       <strong>Comments:</strong>
-                      {defect.comments && defect.comments.length > 0 && (
-                        <div style={{ marginTop: "10px", marginBottom: "10px" }}>
-                          {defect.comments.map((comment, idx) => (
-                            <div key={idx} style={{ background: "#f9f9f9", padding: "8px", marginBottom: "5px", borderRadius: "4px" }}>
-                              <div style={{ fontSize: "0.9em", color: "#666" }}>
-                                <strong>{comment.author || "User"}</strong> - {new Date(comment.timestamp).toLocaleString()}
+                      {(() => {
+                        const comments = parseJsonField(defect.comments, []);
+                        return comments && Array.isArray(comments) && comments.length > 0 && (
+                          <div style={{ marginTop: "10px", marginBottom: "10px" }}>
+                            {comments.map((comment, idx) => (
+                              <div key={idx} style={{ background: "#f9f9f9", padding: "8px", marginBottom: "5px", borderRadius: "4px" }}>
+                                <div style={{ fontSize: "0.9em", color: "#666" }}>
+                                  <strong>{comment.author || "User"}</strong> - {new Date(comment.timestamp).toLocaleString()}
+                                </div>
+                                <div>{comment.text}</div>
                               </div>
-                              <div>{comment.text}</div>
-                            </div>
-                          ))}
-                        </div>
-                      )}
+                            ))}
+                          </div>
+                        );
+                      })()}
                       <div style={{ marginTop: "10px" }}>
                         <textarea
                           placeholder="Add a comment..."

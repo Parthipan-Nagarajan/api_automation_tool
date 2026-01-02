@@ -132,26 +132,70 @@ class Defect(Base, AuditMixin):
     __tablename__ = "defects"
 
     id = Column(Integer, primary_key=True, index=True)
-    title = Column(String, nullable=False)
-    description = Column(Text, nullable=True)
-    status = Column(String, default="open")  # "open", "in_progress", "closed", "rejected"
-    severity = Column(String, default="medium")  # "low", "medium", "high", "critical"
-    priority = Column(String, default="medium")  # "low", "medium", "high", "urgent"
+    defect_id = Column(String, nullable=True, unique=True)  # Custom defect identifier
     
-    # Link to execution that caused the defect
+    # Core defect information
+    title = Column(String, nullable=False)
+    description = Column(Text, nullable=False)
+    severity = Column(String, nullable=False)  # critical, high, medium, low
+    priority = Column(String, nullable=True)  # P0, P1, P2, P3
+    status = Column(String, default="open")  # open, triaged, in_progress, resolved, closed
+    category = Column(String, nullable=False)  # status_code, schema, business_rule, etc.
+    
+    # Linked test information
+    linked_test_case_id = Column(String, nullable=False)
+    linked_step_id = Column(String, nullable=True)
+    assertion_type = Column(String, nullable=True)
+    
+    # Expected vs Actual values
+    expected_value = Column(Text, nullable=True)  # JSON serialized
+    actual_value = Column(Text, nullable=True)    # JSON serialized
+    
+    # Request/Response details
+    request_details = Column(Text, nullable=True)  # JSON
+    response_details = Column(Text, nullable=True)  # JSON
+    latency_ms = Column(Integer, nullable=True)
+    
+    # Reproducibility
+    reproducibility = Column(String, default="always")  # always, intermittent, unable_to_reproduce
+    
+    # Environment information
+    environment = Column(Text, nullable=True)  # JSON - environment config
+    
+    # Agent & AI analysis
+    created_by_agent = Column(String, default="validator")
+    root_cause_summary = Column(Text, nullable=True)
+    suggested_fix = Column(Text, nullable=True)
+    
+    # Attachments and history
+    attachments = Column(Text, nullable=True)  # JSON array of {name, type, content_url}
+    history = Column(Text, nullable=True)  # JSON array of status changes and updates
+    
+    # Correlation information
+    correlation_id = Column(String, nullable=True)
+    workflow_id = Column(String, nullable=True)
+    test_run_id = Column(String, nullable=True)
+    
+    # Execution log link (from original model)
     execution_log_id = Column(Integer, ForeignKey("execution_logs.id"), nullable=True)
     
-    # Assignment and reporting
+    # Agent trace and retry info
+    agent_trace = Column(Text, nullable=True)  # JSON - agent decision trace
+    retry_attempts = Column(Integer, default=0)
+    
+    # Defect classification flags
+    is_blocker = Column(String, default="false")  # "true" or "false"
+    is_auto_created = Column(String, default="true")  # "true" or "false"
+    is_duplicate_of = Column(String, nullable=True)  # Reference to original defect_id
+    
+    # Requirement and spec links
+    linked_requirements = Column(Text, nullable=True)  # JSON array of requirement IDs
+    linked_api_spec_section = Column(String, nullable=True)
+    
+    # Legacy fields from original model
     assigned_to = Column(String, nullable=True)
     reported_by = Column(String, nullable=True)
-    
-    # Defect details
     steps_to_reproduce = Column(Text, nullable=True)
-    expected_result = Column(Text, nullable=True)
-    actual_result = Column(Text, nullable=True)
-    environment = Column(String, nullable=True)
-    
-    # Additional metadata
     tags = Column(Text, nullable=True)  # JSON array of tags
     comments = Column(Text, nullable=True)  # JSON array of comments with timestamps
     

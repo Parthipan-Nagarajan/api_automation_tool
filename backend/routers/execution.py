@@ -72,6 +72,9 @@ def run_execution(project_id: int, environment: str, db: Session = Depends(get_d
     
     # Create sample defects if execution failed
     if not validation_passed:
+        import uuid
+        defect_id = f"DEF-{uuid.uuid4().hex[:8].upper()}"
+        
         defect_titles = [
             "API Response Validation Failed",
             "Unexpected Response Structure",
@@ -80,19 +83,49 @@ def run_execution(project_id: int, environment: str, db: Session = Depends(get_d
         ]
         
         defect = Defect(
+            defect_id=defect_id,
             title=random.choice(defect_titles),
             description=f"Execution failed during API testing. Expected response structure was not matched. Execution Log ID: {execution_log.id}",
             status="open",
-            severity=random.choice(["low", "medium", "high"]),
-            priority=random.choice(["low", "medium", "high"]),
+            severity=random.choice(["low", "medium", "high", "critical"]),
+            priority=random.choice(["P0", "P1", "P2", "P3"]),
+            category="schema",
+            linked_test_case_id="TC-001",
+            linked_step_id="Step-1",
+            assertion_type="response_structure",
+            expected_value=json.dumps(expected),
+            actual_value=json.dumps(api_result["data"]),
+            request_details=json.dumps({
+                "method": "GET",
+                "url": f"http://api.example.com/users/{random.randint(1,100)}",
+                "headers": {"Authorization": f"Bearer {token}"}
+            }),
+            response_details=json.dumps(api_result),
+            latency_ms=duration_ms,
+            reproducibility="always",
+            environment=json.dumps({"env": environment, "host": "api.example.com"}),
+            created_by_agent="validator",
+            root_cause_summary="Response structure doesn't match expected schema",
+            suggested_fix="Verify API contract or update expected response structure",
             execution_log_id=execution_log.id,
             reported_by="Automated Test",
             steps_to_reproduce=f"1. Execute API call to test endpoint\n2. Validate response against expected schema\n3. Check for required fields and data types",
-            expected_result=json.dumps(expected),
-            actual_result=json.dumps(api_result["data"]),
-            environment=environment,
-            tags=["api-testing", "validation-failure", "automated"]
+            tags=json.dumps(["api-testing", "validation-failure", "automated"]),
+            is_blocker="true" if random.random() > 0.7 else "false",
+            is_auto_created="true",
+            linked_requirements=json.dumps(["REQ-001", "REQ-002"]),
+            linked_api_spec_section="Section 2.1: User Endpoint"
         )
+        
+        # Initialize history
+        defect.history = json.dumps([{
+            "action": "created",
+            "status": "open",
+            "timestamp": datetime.now().isoformat(),
+            "details": "Defect auto-created from API execution failure"
+        }])
+        defect.comments = json.dumps([])
+        defect.attachments = json.dumps([])
         
         db.add(defect)
         db.commit()
@@ -115,14 +148,16 @@ def run_workflow(request: RunWorkflowRequest, db: Session = Depends(get_db)):
     """
     start_time = datetime.now()
     token = f"token_{random.randint(1000,9999)}"
+    import uuid
     
     # Simulate workflow execution with some endpoints
     workflow_results = []
-    has_failures = False
+    execution_logs = []
+    defect_count = 0
     
     for i, endpoint in enumerate(request.endpoints):
-        # Simulate execution
-        success = random.choice([True, True, False])  # 2/3 success rate
+        # Simulate execution - 70% success, 30% failure
+        success = False
         result = {
             "endpoint_id": endpoint.get("id"),
             "url": endpoint.get("url"),
@@ -132,9 +167,6 @@ def run_workflow(request: RunWorkflowRequest, db: Session = Depends(get_db)):
             "response_code": 200 if success else random.choice([400, 404, 500])
         }
         workflow_results.append(result)
-        
-        if not success:
-            has_failures = True
         
         # Create execution log for each endpoint
         execution_log = ExecutionLog(
@@ -146,7 +178,7 @@ def run_workflow(request: RunWorkflowRequest, db: Session = Depends(get_db)):
             request_headers=json.dumps({"Authorization": f"Bearer {token}"}),
             response_status_code=result["response_code"],
             response_headers=json.dumps({"Content-Type": "application/json"}),
-            response_body=json.dumps({"status": result["status"]}),
+            response_body=json.dumps({"status": result["status"], "message": "Test response"}),
             start_time=start_time,
             end_time=start_time,
             duration_ms=result["response_time"],
@@ -154,36 +186,93 @@ def run_workflow(request: RunWorkflowRequest, db: Session = Depends(get_db)):
             error_message=None if success else f"HTTP {result['response_code']} error"
         )
         db.add(execution_log)
+        execution_logs.append(execution_log)
     
     db.commit()
     
-    # Create defects if there were failures
-    if has_failures:
-        failed_endpoints = [r for r in workflow_results if r["status"] == "failed"]
-        for failed in failed_endpoints:
+    # Refresh to get IDs
+    for log in execution_logs:
+        db.refresh(log)
+    
+    # Create dummy defects for failed endpoints
+    categories = ["status_code", "schema", "business_rule", "performance", "security"]
+    severities = ["low", "medium", "high", "critical"]
+    priorities = ["P0", "P1", "P2", "P3"]
+    reproducibilities = ["always", "intermittent", "unable_to_reproduce"]
+    
+    for log in execution_logs:
+        if log.status == "failed":
+            defect_id = f"DEF-WF-{uuid.uuid4().hex[:8].upper()}"
+            
+            # Create a comprehensive defect
             defect = Defect(
-                title=f"Workflow Execution Failed - {failed['method']} {failed['url']}",
-                description=f"Endpoint failed during workflow execution with HTTP {failed['response_code']}",
+                defect_id=defect_id,
+                title=f"Workflow Endpoint Failed: {log.request_method} {log.request_url}",
+                description=f"Endpoint failed with HTTP {log.response_status_code} during workflow execution. This needs investigation and remediation.",
                 status="open",
-                severity=random.choice(["medium", "high"]),
-                priority="high",
-                execution_log_id=None,  # Could link to specific log if we stored it
+                severity=random.choice(severities),
+                priority=random.choice(priorities),
+                category=random.choice(categories),
+                linked_test_case_id=f"TC-WF-{request.workflow_id}",
+                linked_step_id=f"Step-{log.id}",
+                assertion_type="response_validation",
+                expected_value=json.dumps({"status": "success", "code": 200}),
+                actual_value=json.dumps({"status": "failed", "code": log.response_status_code}),
+                request_details=json.dumps({
+                    "method": log.request_method,
+                    "url": log.request_url,
+                    "headers": json.loads(log.request_headers or "{}"),
+                    "body": json.loads(log.request_body or "{}")
+                }),
+                response_details=json.dumps({
+                    "status_code": log.response_status_code,
+                    "headers": json.loads(log.response_headers or "{}"),
+                    "body": json.loads(log.response_body or "{}")
+                }),
+                latency_ms=log.duration_ms,
+                reproducibility=random.choice(reproducibilities),
+                environment=json.dumps({
+                    "env": request.environment,
+                    "workflow_id": request.workflow_id
+                }),
+                created_by_agent="workflow_executor",
+                root_cause_summary=f"HTTP {log.response_status_code} error encountered during API call",
+                suggested_fix="Review API endpoint health, check request parameters, and verify server status",
+                execution_log_id=log.id,
                 reported_by="Workflow Executor",
-                steps_to_reproduce=f"Execute workflow and check endpoint: {failed['url']}",
-                expected_result="Successful HTTP response",
-                actual_result=f"HTTP {failed['response_code']} error",
-                environment=request.environment,
-                tags=["workflow", "execution-failure", "endpoint"]
+                steps_to_reproduce=f"1. Execute workflow {request.workflow_id}\n2. Call {log.request_method} {log.request_url}\n3. Observe HTTP {log.response_status_code} response",
+                tags=json.dumps(["workflow", "execution-failure", "api-error"]),
+                is_blocker="true" if log.response_status_code == 500 else "false",
+                is_auto_created="true",
+                linked_requirements=json.dumps([f"REQ-WF-{request.workflow_id}"]),
+                linked_api_spec_section=f"API Endpoint: {log.request_method} {log.request_url}"
             )
+            
+            # Initialize history with creation event
+            defect.history = json.dumps([{
+                "action": "created",
+                "status": "open",
+                "timestamp": datetime.utcnow().isoformat(),
+                "details": f"Defect auto-created from workflow execution failure (execution_log_id: {log.id})"
+            }])
+            defect.comments = json.dumps([])
+            defect.attachments = json.dumps([])
+            
             db.add(defect)
-        db.commit()
+            defect_count += 1
+    
+    db.commit()
     
     return {
         "project_id": request.project_id,
         "environment": request.environment,
+        "workflow_id": request.workflow_id,
         "token": token,
         "workflow_results": workflow_results,
-        "defects_created": len([r for r in workflow_results if r["status"] == "failed"]) if has_failures else 0
+        "total_endpoints": len(workflow_results),
+        "successful": len([r for r in workflow_results if r["status"] == "success"]),
+        "failed": len([r for r in workflow_results if r["status"] == "failed"]),
+        "defects_created": defect_count
     }
 
 @router.post("/execute-data-driven")

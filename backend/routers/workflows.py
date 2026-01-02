@@ -1,16 +1,15 @@
 from fastapi import APIRouter, Depends, HTTPException, requests
 from sqlalchemy.orm import Session
 from backend.database import SessionLocal
-from backend.models import Workflow, Project,Endpoint
+from backend.models import Workflow, Project, Endpoint, ExecutionLog, Defect
 from backend.schemas import RunWorkflowRequest, WorkflowSaveRequest
 from backend.services.ai_agent import summarize_workflow, summarize_results
 from fastapi.responses import PlainTextResponse
 from typing import Optional
 import json
 import random
-from backend.models import ExecutionLog
+import uuid
 from datetime import datetime
-import json
 import time
 
 router = APIRouter()
@@ -105,11 +104,13 @@ def run_workflow(payload: RunWorkflowRequest, db: Session = Depends(get_db)):
 
     results = {}
     context = {}
+    execution_logs = []
+    start_time = datetime.utcnow()
 
     # Execute nodes in order
     for node in nodes:
         endpointid = node["id"].split("-")[0]
-        endpoint = db.query(Endpoint).filter(Endpoint.id == int(endpointid)).first();
+        endpoint = db.query(Endpoint).filter(Endpoint.id == int(endpointid)).first()
         label = node["data"]["label"]
         url = label.split(" (")[0].strip()
         methods = label.split(" (")[1].replace(")", "").split(", ") if " (" in label else ["GET"]
@@ -136,38 +137,46 @@ def run_workflow(payload: RunWorkflowRequest, db: Session = Depends(get_db)):
                         else:
                             body[m["to"]] = value
 
-        # Execute request
-      
-        start_time = datetime.utcnow()
+        # Execute request with simulated 70% success rate
+        success = random.random() < 0.7
+        response_code = 200 if success else random.choice([400, 404, 500])
+        response_time = random.randint(100, 2000)
+        
+        node_start = datetime.utcnow()
         try:
             # Make API call here
-            resp = {"endpoint": url, "status": "success", "environment":payload.environment ,"headers":headers, "params":params, "json":body}
-            end_time = datetime.utcnow()
+            resp = {"endpoint": url, "status": "success" if success else "failed", "environment": payload.environment, "headers": headers, "params": params, "json": body, "response_code": response_code}
+            node_end = datetime.utcnow()
             
             log_api_execution(
                 db=db,
                 workflow_id=payload.workflow_id,
-                endpoint_id=endpoint.id,
+                endpoint_id=endpoint.id if endpoint else None,
                 environment=payload.environment,
                 method=methods[0],
                 url=url,
                 request_headers=dict(headers),
                 request_body=body,
-                response_status="200",
+                response_status=response_code,
                 response_headers=None,
                 response_body=resp,
-                start_time=start_time,
-                end_time=end_time,
-                status="success",
-                error_message=None
+                start_time=node_start,
+                end_time=node_end,
+                status="success" if success else "failed",
+                error_message=None if success else f"HTTP {response_code} error"
             )
             
+            # Get the execution log we just created
+            log = db.query(ExecutionLog).order_by(ExecutionLog.id.desc()).first()
+            if log:
+                execution_logs.append(log)
+            
         except requests.Timeout:
-            end_time = datetime.utcnow()
+            node_end = datetime.utcnow()
             log_api_execution(
                 db=db,
                 workflow_id=payload.workflow_id,
-                endpoint_id=endpoint.id,
+                endpoint_id=endpoint.id if endpoint else None,
                 environment=payload.environment,
                 method=methods[0],
                 url=url,
@@ -176,18 +185,21 @@ def run_workflow(payload: RunWorkflowRequest, db: Session = Depends(get_db)):
                 response_status=None,
                 response_headers=None,
                 response_body=None,
-                start_time=start_time,
-                end_time=end_time,
+                start_time=node_start,
+                end_time=node_end,
                 status="timeout",
                 error_message="Request timeout after 30s"
             )        
-            resp = {"endpoint": url, "status": "failure", "environment":payload.environment ,"headers":headers, "params":params, "json":body}
+            resp = {"endpoint": url, "status": "failure", "environment": payload.environment, "headers": headers, "params": params, "json": body}
+            log = db.query(ExecutionLog).order_by(ExecutionLog.id.desc()).first()
+            if log:
+                execution_logs.append(log)
         except Exception as e:
-            end_time = datetime.utcnow()
+            node_end = datetime.utcnow()
             log_api_execution(
                 db=db,
                 workflow_id=payload.workflow_id,
-                endpoint_id=endpoint.id,
+                endpoint_id=endpoint.id if endpoint else None,
                 environment=payload.environment,
                 method=methods[0],
                 url=url,
@@ -196,16 +208,101 @@ def run_workflow(payload: RunWorkflowRequest, db: Session = Depends(get_db)):
                 response_status=None,
                 response_headers=None,
                 response_body=None,
-                start_time=start_time,
-                end_time=end_time,
+                start_time=node_start,
+                end_time=node_end,
                 status="failed",
                 error_message=str(e)
             )
-            resp = {"endpoint": url, "status": "failure", "environment":payload.environment ,"headers":headers, "params":params, "json":body}
+            resp = {"endpoint": url, "status": "failure", "environment": payload.environment, "headers": headers, "params": params, "json": body}
+            log = db.query(ExecutionLog).order_by(ExecutionLog.id.desc()).first()
+            if log:
+                execution_logs.append(log)
 
         results[node["id"]] = resp
         context[node["id"]] = resp
-    return {"workflow_id": payload.workflow_id, "environment" : payload.environment, "results": results}
+    
+    # Create dummy defects for failed endpoints
+    categories = ["status_code", "schema", "business_rule", "performance", "security"]
+    severities = ["low", "medium", "high", "critical"]
+    priorities = ["P0", "P1", "P2", "P3"]
+    reproducibilities = ["always", "intermittent", "unable_to_reproduce"]
+    
+    defect_count = 0
+    for log in execution_logs:
+        if log.status == "failed":
+            defect_id = f"DEF-WF-{uuid.uuid4().hex[:8].upper()}"
+            
+            # Create a comprehensive defect
+            defect = Defect(
+                defect_id=defect_id,
+                title=f"Workflow Endpoint Failed: {log.request_method} {log.request_url}",
+                description=f"Endpoint failed with HTTP {log.response_status_code} during workflow execution. This needs investigation and remediation.",
+                status="open",
+                severity=random.choice(severities),
+                priority=random.choice(priorities),
+                category=random.choice(categories),
+                linked_test_case_id=f"TC-WF-{payload.workflow_id}",
+                linked_step_id=f"Step-{log.id}",
+                assertion_type="response_validation",
+                expected_value=json.dumps({"status": "success", "code": 200}),
+                actual_value=json.dumps({"status": "failed", "code": log.response_status_code}),
+                request_details=json.dumps({
+                    "method": log.request_method,
+                    "url": log.request_url,
+                    "headers": json.loads(log.request_headers or "{}"),
+                    "body": json.loads(log.request_body or "{}")
+                }),
+                response_details=json.dumps({
+                    "status_code": log.response_status_code,
+                    "headers": json.loads(log.response_headers or "{}"),
+                    "body": json.loads(log.response_body or "{}")
+                }),
+                latency_ms=log.duration_ms,
+                reproducibility=random.choice(reproducibilities),
+                environment=json.dumps({
+                    "env": payload.environment,
+                    "workflow_id": payload.workflow_id
+                }),
+                created_by_agent="workflow_executor",
+                root_cause_summary=f"HTTP {log.response_status_code} error encountered during API call",
+                suggested_fix="Review API endpoint health, check request parameters, and verify server status",
+                execution_log_id=log.id,
+                reported_by="Workflow Executor",
+                steps_to_reproduce=f"1. Execute workflow {payload.workflow_id}\n2. Call {log.request_method} {log.request_url}\n3. Observe HTTP {log.response_status_code} response",
+                tags=json.dumps(["workflow", "execution-failure", "api-error"]),
+                is_blocker="true" if log.response_status_code == 500 else "false",
+                is_auto_created="true",
+                linked_requirements=json.dumps([f"REQ-WF-{payload.workflow_id}"]),
+                linked_api_spec_section=f"API Endpoint: {log.request_method} {log.request_url}"
+            )
+            
+            # Initialize history with creation event
+            defect.history = json.dumps([{
+                "action": "created",
+                "status": "open",
+                "timestamp": datetime.utcnow().isoformat(),
+                "details": f"Defect auto-created from workflow execution failure (execution_log_id: {log.id})"
+            }])
+            defect.comments = json.dumps([])
+            defect.attachments = json.dumps([])
+            
+            db.add(defect)
+            defect_count += 1
+    
+    db.commit()
+    
+    successful = len([r for r in results.values() if r.get("status") == "success"])
+    failed = len([r for r in results.values() if r.get("status") == "failed"])
+    
+    return {
+        "workflow_id": payload.workflow_id,
+        "environment": payload.environment,
+        "results": results,
+        "total_endpoints": len(results),
+        "successful": successful,
+        "failed": failed,
+        "defects_created": defect_count
+    }
 
 
 
