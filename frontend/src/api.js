@@ -123,4 +123,36 @@ export const deleteWorkflowLogs = (workflowId) => {
   return API.delete(`/api/logs/workflow/${workflowId}`);
 };
 
+export const getDefects = (filters = {}) => {
+  const params = new URLSearchParams();
+  Object.keys(filters).forEach(key => {
+    if (filters[key] !== null && filters[key] !== undefined) {
+      params.append(key, filters[key]);
+    }
+  });
+  return API.get(`/defects/?${params}`);
+};
+
+export const createDefect = (defectData) => {
+  return API.post("/defects/", defectData);
+};
+
+export const getDefect = (defectId) => {
+  return API.get(`/defects/${defectId}`);
+};
+
+export const updateDefect = (defectId, defectData) => {
+  return API.put(`/defects/${defectId}`, defectData);
+};
+
+export const deleteDefect = (defectId) => {
+  return API.delete(`/defects/${defectId}`);
+};
+
+export const addDefectComment = (defectId, comment, author = "user") => {
+  return API.post(`/defects/${defectId}/comments`, null, { 
+    params: { comment, author } 
+  });
+};
+
 export default API;

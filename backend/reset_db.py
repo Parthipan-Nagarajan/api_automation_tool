@@ -1,5 +1,5 @@
 from backend.database import Base, engine
-from backend.models import Client, Project, Environment, Endpoint, Workflow
+from backend.models import Client, Project, Environment, Endpoint, Workflow, ExecutionLog, DataSet, DataSetRow, Defect
 
 # Drop all tables
 Base.metadata.drop_all(bind=engine)

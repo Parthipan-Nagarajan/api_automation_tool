@@ -10,6 +10,7 @@ import DataSetManager from "./components/DataSetManager";
 import DataDrivenExecution from "./components/DataDrivenExecution";
 import ExecutionConsole from "./components/ExecutionConsole";
 import ExecutionLogs from "./components/ExecutionLogs";
+import DefectManager from "./components/DefectManager";
 import "./index.css";
 
 const COMPONENT_MAP = {
@@ -23,6 +24,7 @@ const COMPONENT_MAP = {
   "data-driven": { name: "Data-Driven Execution", component: DataDrivenExecution },
   execution: { name: "Execution Console", component: ExecutionConsole },
   logs: { name: "Execution Logs", component: ExecutionLogs },
+  defects: { name: "Defect Management", component: DefectManager },
 };
 
 function Dashboard() {
@@ -54,6 +56,10 @@ function Dashboard() {
         <div className="card">
           <h4>🚀 Execution</h4>
           <p>Run workflows and monitor results in real-time.</p>
+        </div>
+        <div className="card">
+          <h4>🐛 Defects</h4>
+          <p>Track and manage defects found during execution.</p>
         </div>
       </div>
     </div>

@@ -127,3 +127,33 @@ class DataSetRow(Base, AuditMixin):
     
     dataset = relationship("DataSet", back_populates="rows")
     execution_log = relationship("ExecutionLog")
+
+class Defect(Base, AuditMixin):
+    __tablename__ = "defects"
+
+    id = Column(Integer, primary_key=True, index=True)
+    title = Column(String, nullable=False)
+    description = Column(Text, nullable=True)
+    status = Column(String, default="open")  # "open", "in_progress", "closed", "rejected"
+    severity = Column(String, default="medium")  # "low", "medium", "high", "critical"
+    priority = Column(String, default="medium")  # "low", "medium", "high", "urgent"
+    
+    # Link to execution that caused the defect
+    execution_log_id = Column(Integer, ForeignKey("execution_logs.id"), nullable=True)
+    
+    # Assignment and reporting
+    assigned_to = Column(String, nullable=True)
+    reported_by = Column(String, nullable=True)
+    
+    # Defect details
+    steps_to_reproduce = Column(Text, nullable=True)
+    expected_result = Column(Text, nullable=True)
+    actual_result = Column(Text, nullable=True)
+    environment = Column(String, nullable=True)
+    
+    # Additional metadata
+    tags = Column(Text, nullable=True)  # JSON array of tags
+    comments = Column(Text, nullable=True)  # JSON array of comments with timestamps
+    
+    # Relationships
+    execution_log = relationship("ExecutionLog", backref="defects")

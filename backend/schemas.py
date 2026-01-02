@@ -102,3 +102,80 @@ class DataDrivenExecutionRequest(BaseModel):
     environment_id: int
     variable_mapping: Dict[str, str]  # {workflow_var: excel_column}
     # Example: {"api_endpoint": "endpoint_url", "user_id": "user_id_column"}
+
+class DefectCreate(BaseModel):
+    title: str
+    description: Optional[str] = None
+    status: Optional[str] = "open"
+    severity: Optional[str] = "medium"
+    priority: Optional[str] = "medium"
+    execution_log_id: Optional[int] = None
+    assigned_to: Optional[str] = None
+    reported_by: Optional[str] = None
+    steps_to_reproduce: Optional[str] = None
+    expected_result: Optional[str] = None
+    actual_result: Optional[str] = None
+    environment: Optional[str] = None
+    tags: Optional[List[str]] = None
+
+class DefectUpdate(BaseModel):
+    title: Optional[str] = None
+    description: Optional[str] = None
+    status: Optional[str] = None
+    severity: Optional[str] = None
+    priority: Optional[str] = None
+    assigned_to: Optional[str] = None
+    steps_to_reproduce: Optional[str] = None
+    expected_result: Optional[str] = None
+    actual_result: Optional[str] = None
+    environment: Optional[str] = None
+    tags: Optional[List[str]] = None
+
+class DefectResponse(BaseModel):
+    id: int
+    title: str
+    description: Optional[str]
+    status: str
+    severity: str
+    priority: str
+    execution_log_id: Optional[int]
+    assigned_to: Optional[str]
+    reported_by: Optional[str]
+    steps_to_reproduce: Optional[str]
+    expected_result: Optional[str]
+    actual_result: Optional[str]
+    environment: Optional[str]
+    tags: Optional[List[str]]
+    comments: Optional[List[Dict[str, str]]]
+    created_at: datetime
+    updated_at: datetime
+    created_by: Optional[str]
+
+    class Config:
+        from_attributes = True
+
+    @validator("tags", pre=True)
+    def parse_tags(cls, v):
+        if v is None:
+            return None
+        if isinstance(v, list):
+            return v
+        if isinstance(v, str):
+            try:
+                return json.loads(v)
+            except:
+                return []
+        return []
+
+    @validator("comments", pre=True)
+    def parse_comments(cls, v):
+        if v is None:
+            return None
+        if isinstance(v, list):
+            return v
+        if isinstance(v, str):
+            try:
+                return json.loads(v)
+            except:
+                return []
+        return []

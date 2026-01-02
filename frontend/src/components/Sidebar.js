@@ -12,6 +12,7 @@ const MENU_ITEMS = [
   { id: "data-driven", label: "Data-Driven Exec", icon: "🚀" },
   { id: "execution", label: "Execution", icon: "▶️" },
   { id: "logs", label: "Execution Logs", icon: "📝" },
+  { id: "defects", label: "Defects", icon: "🐛" },
 ];
 
 export default function Sidebar({ activeComponent, onSelect }) {
