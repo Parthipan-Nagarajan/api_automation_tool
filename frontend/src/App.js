@@ -5,6 +5,7 @@ import ClientManager from "./components/ClientManager";
 import ProjectManager from "./components/ProjectManager";
 import EnvironmentSetup from "./components/EnvironmentSetup";
 import SwaggerUpload from "./components/SwaggerUpload";
+import EndpointManager from "./components/EndpointManager";
 import WorkflowEditor from "./components/WorkflowEditor";
 import DataSetManager from "./components/DataSetManager";
 import DataDrivenExecution from "./components/DataDrivenExecution";
@@ -19,6 +20,7 @@ const COMPONENT_MAP = {
   projects: { name: "Projects", component: ProjectManager },
   environments: { name: "Environments", component: EnvironmentSetup },
   swagger: { name: "Swagger Upload", component: SwaggerUpload },
+  endpoints: { name: "Endpoint Config", component: EndpointManager },
   workflow: { name: "Workflow Editor", component: WorkflowEditor },
   datasets: { name: "DataSets", component: DataSetManager },
   "data-driven": { name: "Data-Driven Execution", component: DataDrivenExecution },

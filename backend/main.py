@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from backend.database import Base, engine
-from backend.routers import clients, projects, swagger, environments, workflows, logs, datasets, defects
+from backend.routers import clients, projects, swagger, environments, workflows, logs, datasets, defects, endpoints
 from dotenv import load_dotenv
 
 # Load environment variables from .env file
@@ -24,6 +24,7 @@ app.add_middleware(
 # Routers
 app.include_router(clients.router, prefix="/clients", tags=["Clients"])
 app.include_router(projects.router, prefix="/projects", tags=["Projects"])
+app.include_router(endpoints.router, prefix="/endpoints", tags=["Endpoints"])
 app.include_router(swagger.router, prefix="/swagger", tags=["Swagger"])
 app.include_router(environments.router, prefix="/environments", tags=["Environments"])
 app.include_router(workflows.router, prefix="/workflows", tags=["Workflows"])

@@ -7,6 +7,7 @@ const MENU_ITEMS = [
   { id: "projects", label: "Projects", icon: "📁" },
   { id: "environments", label: "Environments", icon: "⚙️" },
   { id: "swagger", label: "Swagger Upload", icon: "📜" },
+  { id: "endpoints", label: "Endpoint Config", icon: "🔌" },
   { id: "workflow", label: "Workflow Editor", icon: "🎨" },
   { id: "datasets", label: "DataSets", icon: "📊" },
   { id: "data-driven", label: "Data-Driven Exec", icon: "🚀" },

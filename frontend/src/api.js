@@ -58,9 +58,23 @@ export const getWorkflowReport = (workflowId) =>
 export const exportWorkflowReport = (workflowId, format = "markdown") =>
   API.get(`/workflows/report/${workflowId}/export`, { params: { format } });
 
+// Endpoint Management
 export const getEndpoints = (projectId) =>
-  API.get(`/swagger/endpoints/${projectId}`);
+  API.get(`/endpoints/project/${projectId}`);
 
+export const getEndpoint = (endpointId) =>
+  API.get(`/endpoints/${endpointId}`);
+
+export const createEndpoint = (endpointData) =>
+  API.post("/endpoints/", endpointData);
+
+export const updateEndpoint = (endpointId, endpointData) =>
+  API.put(`/endpoints/${endpointId}`, endpointData);
+
+export const deleteEndpoint = (endpointId) =>
+  API.delete(`/endpoints/${endpointId}`);
+
+// Legacy swagger endpoints (deprecated but kept for compatibility)
 export const getEndpointFields = (endpointId) =>
   API.get(`/swagger/fields/${endpointId}`);
 
