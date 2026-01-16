@@ -68,9 +68,10 @@ export default function WorkflowEditor() {
 
   // Add endpoint as a node
   const addNode = (ep) => {    
+    const methodsArray = typeof ep.methods === 'string' ? ep.methods.split(', ') : ep.methods || [];
     const newNode = {
       id: `${ep.id}-${nodes.length + 1}`,
-      data: { label: `${ep.url} (${ep.methods.join(", ")})` },
+      data: { label: `${ep.url} (${methodsArray.join(", ")})` },
       position: { x: 120 + Math.random() * 420, y: 80 + Math.random() * 360 },
       style: getNodeStyle(ep.url),
       request_fields: ep.request_fields ? ep.request_fields: {},
@@ -205,13 +206,16 @@ export default function WorkflowEditor() {
           <>
             <h3 style={{ marginTop: 16 }}>Available endpoints</h3>
             <div style={{ maxHeight: 200, overflow: "auto", paddingRight: 6 }}>
-              {endpoints.map((ep, idx) => (
+              {endpoints.map((ep, idx) => {
+                const methodsArray = typeof ep.methods === 'string' ? ep.methods.split(', ') : ep.methods || [];
+                return (
                 <div key={idx} style={{ marginBottom: 8 }}>
                   <button onClick={() => addNode(ep)}>
-                    {ep.url} ({ep.methods.join(", ")})
+                    {ep.url} ({methodsArray.join(", ")})
                   </button>
                 </div>
-              ))}
+              );
+              })}
             </div>
 
             <h4 style={{ marginTop: 16 }}>Save workflow</h4>

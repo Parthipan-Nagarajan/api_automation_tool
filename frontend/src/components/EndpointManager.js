@@ -81,15 +81,26 @@ const EndpointManager = () => {
     setShowForm(true);
   };
 
+  const normalizeArray = (arr, template) => {
+    if (!Array.isArray(arr)) return [];
+    return arr.map(item => {
+      if (typeof item === 'string') {
+        // If it's a string, convert it to an object using the template
+        return template ? { ...template, name: item } : { name: item };
+      }
+      return { ...template, ...item };
+    });
+  };
+
   const handleEditEndpoint = (endpoint) => {
     setFormData({
       url: endpoint.url || "",
       methods: endpoint.methods || "GET",
       description: endpoint.description || "",
-      headers: Array.isArray(endpoint.headers) ? endpoint.headers : [],
-      query_params: Array.isArray(endpoint.query_params) ? endpoint.query_params : [],
-      request_fields: Array.isArray(endpoint.request_fields) ? endpoint.request_fields : [],
-      response_fields: Array.isArray(endpoint.response_fields) ? endpoint.response_fields : [],
+      headers: normalizeArray(endpoint.headers, { name: "", value: "", required: false }),
+      query_params: normalizeArray(endpoint.query_params, { name: "", type: "string", required: false, default: "" }),
+      request_fields: normalizeArray(endpoint.request_fields, { name: "", type: "string", required: false, default: "" }),
+      response_fields: normalizeArray(endpoint.response_fields, { name: "", type: "string", description: "" }),
       request_body: endpoint.request_body || null,
       response_body: endpoint.response_body || null
     });
